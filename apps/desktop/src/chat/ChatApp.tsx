@@ -9,7 +9,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
-import { closeChat, hasApiKey, type ProviderSelection } from '../lib/chat.ts';
+import {
+  closeChat,
+  hasApiKey,
+  onVoiceState,
+  openSettings,
+  requestVoiceStop,
+  type ProviderSelection,
+} from '../lib/chat.ts';
 import type { Source } from '../lib/history.ts';
 import { useSettings } from '../stores/settings.ts';
 import { Onboarding } from './Onboarding.tsx';
@@ -44,9 +51,10 @@ function SourceChips({ sources }: { sources: Source[] }) {
 }
 
 export default function ChatApp() {
-  const { settings, loaded: settingsLoaded, init } = useSettings();
+  const { settings, loaded: settingsLoaded, init, update } = useSettings();
   const [ready, setReady] = useState<boolean | null>(null);
   const [draft, setDraft] = useState('');
+  const [speaking, setSpeaking] = useState(false);
 
   const provider: ProviderSelection = useMemo(
     () => ({
@@ -102,6 +110,19 @@ export default function ChatApp() {
     if (ready) inputRef.current?.focus();
   }, [ready]);
 
+  // Speech happens in the pet window; this is how the panel learns about it.
+  useEffect(() => {
+    let unlisten: (() => void) | null = null;
+    let dead = false;
+    void onVoiceState(setSpeaking)
+      .then((fn) => (dead ? fn() : (unlisten = fn)))
+      .catch(() => {});
+    return () => {
+      dead = true;
+      unlisten?.();
+    };
+  }, []);
+
   const submit = useCallback(() => {
     if (draft.trim().length === 0) return;
     send(draft);
@@ -138,6 +159,21 @@ export default function ChatApp() {
       <header className="panel__bar">
         <h1 className="panel__title">Bozo</h1>
         <div className="panel__actions">
+          <button
+            type="button"
+            className="btn btn--quiet"
+            onClick={() => void update({ voiceEnabled: !settings.voiceEnabled })}
+            aria-pressed={settings.voiceEnabled}
+          >
+            {settings.voiceEnabled ? 'Voice on' : 'Voice off'}
+          </button>
+          <button
+            type="button"
+            className="btn btn--quiet"
+            onClick={() => void openSettings().catch(() => {})}
+          >
+            Settings
+          </button>
           <button
             type="button"
             className="btn btn--quiet"
@@ -223,6 +259,14 @@ export default function ChatApp() {
         />
         {busy ? (
           <button type="button" className="btn btn--stop" onClick={stop}>
+            Stop
+          </button>
+        ) : speaking ? (
+          <button
+            type="button"
+            className="btn btn--stop"
+            onClick={() => void requestVoiceStop().catch(() => {})}
+          >
             Stop
           </button>
         ) : (

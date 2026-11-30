@@ -86,10 +86,20 @@ None of these are synced, uploaded or shared.
 
 ## Voice
 
-**Speaking (built in M4).** Bozo speaks using the voices already installed in
-Windows, through the browser's built-in speech engine. Which voices are
-available and whether any of them use a network service is a Windows setting,
-not a Bozo one — Bozo passes text to the system and does not choose.
+**Speaking.** Bozo reads his replies aloud using the voices already installed
+in Windows, through the system speech engine. It is off until you turn it on,
+in the chat panel or in Settings.
+
+Nothing is uploaded for this. Bozo hands the reply text to Windows and Windows
+produces the sound. Which voices exist, and whether any particular one uses an
+online service, is a Windows setting rather than a Bozo one — the voices listed
+in Settings are whatever your machine reports. The startup beep is synthesised
+on the spot, not a file.
+
+One thing worth knowing: what gets spoken is a tidied version of the reply.
+URLs are read as the word "link" and code blocks are announced rather than
+recited, because otherwise a search answer takes half a minute of punctuation
+to read out. The text on screen is never changed.
 
 **Listening (M7, optional, not yet built).** The design commitment: speech
 recognition runs entirely on your computer with a local Whisper model

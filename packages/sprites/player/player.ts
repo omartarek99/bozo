@@ -198,6 +198,29 @@ export class BozoPlayer {
     return this.running;
   }
 
+  /**
+   * Step the body animation on by one frame immediately.
+   *
+   * For timing that comes from outside the clock: a word boundary while Bozo
+   * is speaking, or a detected beat while he is dancing. Looping animations
+   * wrap; a finished one stays put.
+   */
+  stepFrame(): void {
+    const def = this.atlas.animations[this.body.name];
+    if (!def || def.frames.length <= 1) return;
+
+    const next = this.body.frame + 1;
+    if (next < def.frames.length) {
+      this.body.frame = next;
+    } else if (def.loop) {
+      this.body.frame = Math.min(def.loopFrom ?? 0, def.frames.length - 1);
+    } else {
+      return;
+    }
+    this.body.elapsed = 0;
+    this.draw();
+  }
+
   /** Advance by a delta in milliseconds. Exposed for tests and manual stepping. */
   advance(dtMs: number): void {
     if (this.reduceMotion) return;

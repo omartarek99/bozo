@@ -151,3 +151,33 @@ export async function onChatEvents(handlers: ChatHandlers): Promise<UnlistenFn> 
     for (const unsub of subs) unsub();
   };
 }
+
+/* ----------------------------------------------------------------- voice */
+
+/**
+ * Speech lives in the pet window (it is always open, and the word boundaries
+ * that drive the talk animation arrive where the sprite is), so the chat panel
+ * reaches it over the event bus.
+ */
+export const VOICE_STATE_EVENT = 'bozo://voice/state';
+export const VOICE_STOP_EVENT = 'bozo://voice/stop';
+
+export const requestVoiceStop = async (): Promise<void> => {
+  const { emit } = await import('@tauri-apps/api/event');
+  await emit(VOICE_STOP_EVENT);
+};
+
+export const publishVoiceState = async (speaking: boolean): Promise<void> => {
+  const { emit } = await import('@tauri-apps/api/event');
+  await emit(VOICE_STATE_EVENT, speaking);
+};
+
+export const onVoiceState = async (
+  handler: (speaking: boolean) => void,
+): Promise<UnlistenFn> => listen<boolean>(VOICE_STATE_EVENT, (e) => handler(e.payload));
+
+export const onVoiceStop = async (handler: () => void): Promise<UnlistenFn> =>
+  listen(VOICE_STOP_EVENT, () => handler());
+
+export const openSettings = (): Promise<void> => safeInvoke('open_settings');
+export const closeSettings = (): Promise<void> => safeInvoke('close_settings');

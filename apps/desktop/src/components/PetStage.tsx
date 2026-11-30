@@ -21,6 +21,12 @@ interface Props {
   scale: number;
   reduceMotion: boolean;
   onOpenChat: () => void;
+  /**
+   * Increments once per spoken word. Each change steps the talk animation on
+   * a frame, so Bozo's mouth tracks the speech instead of looping on a timer
+   * that has nothing to do with it (§5.5).
+   */
+  boundaryTick?: number;
 }
 
 interface DragSession {
@@ -29,7 +35,14 @@ interface DragSession {
   moved: boolean;
 }
 
-export function PetStage({ state, send, scale, reduceMotion, onOpenChat }: Props) {
+export function PetStage({
+  state,
+  send,
+  scale,
+  reduceMotion,
+  onOpenChat,
+  boundaryTick = 0,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const playerRef = useRef<BozoPlayer | null>(null);
   const dragRef = useRef<DragSession | null>(null);
@@ -96,6 +109,12 @@ export function PetStage({ state, send, scale, reduceMotion, onOpenChat }: Props
   useEffect(() => {
     playerRef.current?.setFace(state.face, { restart: true });
   }, [state.face]);
+
+  // Word boundaries drive the mouth while Bozo is speaking.
+  useEffect(() => {
+    if (boundaryTick === 0) return;
+    playerRef.current?.stepFrame();
+  }, [boundaryTick]);
 
   /* ------------------------------------------------ silhouette -> Rust */
 

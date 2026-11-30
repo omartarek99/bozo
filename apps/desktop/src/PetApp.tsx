@@ -18,8 +18,15 @@ import {
   setPetVisible,
   workArea,
 } from './lib/bridge.ts';
-import { onChatEvents, openChat } from './lib/chat.ts';
+import {
+  onChatEvents,
+  onVoiceStop,
+  openChat,
+  openSettings,
+  publishVoiceState,
+} from './lib/chat.ts';
 import { useSettings } from './stores/settings.ts';
+import { useVoice } from './voice/useVoice.ts';
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -27,6 +34,20 @@ function today(): string {
 
 /** A short reply fits in the bubble; a long one belongs in the panel (§5.3). */
 const BUBBLE_MAX = 140;
+
+/** The spoken text of an assistant turn, from its content blocks. */
+function textOf(blocks: unknown[]): string {
+  return blocks
+    .filter(
+      (block): block is { type: string; text: string } =>
+        typeof block === 'object' &&
+        block !== null &&
+        (block as { type?: unknown }).type === 'text' &&
+        typeof (block as { text?: unknown }).text === 'string',
+    )
+    .map((block) => block.text)
+    .join('');
+}
 
 export default function PetApp() {
   const { settings, loaded, init, update } = useSettings();
@@ -44,6 +65,60 @@ export default function PetApp() {
   );
 
   const { state, send } = useBozo(config);
+
+  /* ------------------------------------------------------------- voice */
+
+  const voice = useVoice(
+    useMemo(
+      () => ({
+        enabled: settings.voiceEnabled,
+        voiceName: settings.voiceName,
+        pitch: settings.voicePitch,
+        rate: settings.voiceRate,
+      }),
+      [settings.voiceEnabled, settings.voiceName, settings.voicePitch, settings.voiceRate],
+    ),
+    useMemo(
+      () => ({
+        // Bozo stays in `talking` for as long as he is actually speaking, so
+        // the state machine and the sound end together.
+        onEnd: () => send({ type: 'speechEnd' }),
+      }),
+      [send],
+    ),
+  );
+
+  // Held in a ref so the chat event subscription does not need re-binding
+  // every time a voice setting changes.
+  const speakRef = useRef(voice.speak);
+  speakRef.current = voice.speak;
+
+  // The tray's Mute item and the panel's speaker toggle both land here.
+  useEffect(() => {
+    if (!settings.voiceEnabled) voice.stop();
+    // `voice` is stable apart from its callbacks; only the toggle matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.voiceEnabled]);
+
+  // Tell the chat panel when Bozo is talking, so it can offer a Stop button,
+  // and accept a Stop press from it.
+  useEffect(() => {
+    void publishVoiceState(voice.speaking).catch(() => {});
+  }, [voice.speaking]);
+
+  useEffect(() => {
+    if (!inTauri()) return;
+    let unlisten: (() => void) | null = null;
+    let dead = false;
+    void onVoiceStop(() => voice.stop())
+      .then((fn) => (dead ? fn() : (unlisten = fn)))
+      .catch(() => {});
+    return () => {
+      dead = true;
+      unlisten?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     void init();
@@ -185,8 +260,16 @@ export default function PetApp() {
             : {}),
         });
       },
-      onDone: () => {
-        send({ type: 'replyEnd' });
+      onDone: (done) => {
+        // Speak the finished reply rather than the streamed fragments: this
+        // text is authoritative, and half a sentence read aloud mid-stream
+        // would collide with the rest of it.
+        const text = textOf(done.blocks) || streamed;
+        if (text.trim().length > 0) {
+          speakRef.current(text);
+        } else {
+          send({ type: 'replyEnd' });
+        }
       },
       onError: (error) => {
         if (error.kind === 'cancelled') {
@@ -227,7 +310,7 @@ export default function PetApp() {
           void update({ musicEnabled: !settings.musicEnabled });
           break;
         case 'settings':
-          console.info('Bozo: settings requested');
+          void openSettings().catch(() => {});
           break;
         case 'about':
           send({ type: 'say', text: 'Bozo, model K-95. Beep!', emotion: 'happy' });
@@ -254,6 +337,7 @@ export default function PetApp() {
         scale={settings.scale}
         reduceMotion={settings.reduceMotion}
         onOpenChat={requestChat}
+        boundaryTick={voice.boundary}
       />
     </div>
   );

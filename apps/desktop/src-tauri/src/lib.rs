@@ -88,6 +88,8 @@ pub fn run() {
             chat_window::open_chat,
             chat_window::close_chat,
             chat_window::is_chat_open,
+            chat_window::open_settings,
+            chat_window::close_settings,
             claude::send_message,
             claude::cancel_message,
             claude::has_api_key,

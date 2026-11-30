@@ -1,0 +1,249 @@
+/*
+ * Settings is Bozo's screen too — same palette, same hard edges — but this is
+ * a decorated, scrollable window that gets read carefully, so it drops the
+ * scanline overlay and uses larger hit targets than the chat panel.
+ */
+
+:root {
+  --screen: #15323c;
+  --screen-deep: #0f2630;
+  --outline: #0f1a22;
+  --teal: #5ddbc8;
+  --teal-dim: #1f8277;
+  --phosphor: #f8d44d;
+  --ink: #cfe3e5;
+  --muted: #7d9aa0;
+  --danger: #ff6b6b;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--screen);
+}
+
+body {
+  font: 17px/1.4 VT323, ui-monospace, Consolas, monospace;
+  color: var(--ink);
+  -webkit-font-smoothing: none;
+}
+
+.settings {
+  height: 100%;
+  overflow-y: auto;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--teal-dim) transparent;
+}
+
+.settings > * {
+  flex-shrink: 0;
+}
+
+.settings--loading {
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.settings__title {
+  margin: 0;
+  font-family: 'Press Start 2P', VT323, monospace;
+  font-size: 14px;
+  color: var(--teal);
+  text-shadow: 0 0 8px rgba(93, 219, 200, 0.5);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--screen-deep);
+  box-shadow: inset 0 0 0 2px var(--teal-dim);
+}
+
+.group__name {
+  margin: 0;
+  font-family: 'Press Start 2P', VT323, monospace;
+  font-size: 9px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.field--inline {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.field__label {
+  color: var(--muted);
+}
+
+.field__row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.value {
+  color: var(--phosphor);
+}
+
+input[type='text'],
+select {
+  width: 100%;
+  font: inherit;
+  color: var(--ink);
+  background: var(--screen);
+  border: 2px solid var(--teal-dim);
+  padding: 4px 6px;
+}
+
+input[type='range'] {
+  width: 100%;
+  accent-color: var(--teal);
+}
+
+input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--teal);
+}
+
+input:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--phosphor);
+  outline-offset: 2px;
+}
+
+.masked {
+  flex: 1;
+  font: inherit;
+  color: var(--phosphor);
+  background: var(--screen);
+  border: 2px solid var(--teal-dim);
+  padding: 4px 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Segmented control: pixel radio buttons. */
+
+.segmented {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.segmented button {
+  flex: 1;
+  min-width: 72px;
+  font: inherit;
+  color: var(--teal);
+  background: var(--screen);
+  border: 2px solid var(--teal-dim);
+  border-bottom-width: 4px;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+
+.segmented button[aria-checked='true'] {
+  background: var(--teal);
+  color: var(--screen-deep);
+  border-color: var(--outline);
+}
+
+.segmented button:active {
+  border-bottom-width: 2px;
+  transform: translateY(2px);
+}
+
+.btn {
+  font: inherit;
+  color: var(--screen-deep);
+  background: var(--teal);
+  border: 2px solid var(--outline);
+  border-bottom-width: 5px;
+  padding: 3px 12px;
+  cursor: pointer;
+}
+
+.btn:active:not(:disabled) {
+  border-bottom-width: 2px;
+  transform: translateY(3px);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.btn--quiet {
+  color: var(--teal);
+  background: transparent;
+  border-color: var(--teal-dim);
+  border-bottom-width: 3px;
+}
+
+.btn--quiet:hover:not(:disabled) {
+  background: var(--teal-dim);
+  color: var(--screen-deep);
+}
+
+.note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.problem {
+  margin: 0;
+  color: var(--danger);
+}
+
+.settings__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 4px;
+  color: var(--muted);
+}
+
+/* The model number from the character sheet, kept as an easter egg. */
+.model-number {
+  font-family: 'Press Start 2P', VT323, monospace;
+  font-size: 9px;
+  color: var(--phosphor);
+  opacity: 0.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn:active:not(:disabled),
+  .segmented button:active {
+    transform: none;
+  }
+}

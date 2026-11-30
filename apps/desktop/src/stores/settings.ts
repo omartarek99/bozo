@@ -6,9 +6,11 @@
  */
 
 import { create } from 'zustand';
+import { emit, listen } from '@tauri-apps/api/event';
 import { load, type Store } from '@tauri-apps/plugin-store';
 
 import type { ActivityLevel } from '../fsm/types.ts';
+import { DEFAULT_PITCH, DEFAULT_RATE, clampPitch, clampRate } from '../voice/speech.ts';
 
 /** Ollama's OpenAI-compatible endpoint: the zero-setup free default. */
 export const DEFAULT_ENDPOINT = 'http://localhost:11434/v1';
@@ -27,6 +29,10 @@ export interface Settings {
   reduceMotion: boolean;
   musicEnabled: boolean;
   voiceEnabled: boolean;
+  /** Installed Windows voice to speak with. Null means pick a sensible one. */
+  voiceName: string | null;
+  voicePitch: number;
+  voiceRate: number;
   alwaysOnTop: boolean;
   hotkey: string;
   /** Anthropic model id. Null means Bozo's default (§2). */
@@ -52,6 +58,9 @@ export const DEFAULT_SETTINGS: Settings = {
   musicEnabled: true,
   // §5.5: voice is off by default.
   voiceEnabled: false,
+  voiceName: null,
+  voicePitch: DEFAULT_PITCH,
+  voiceRate: DEFAULT_RATE,
   alwaysOnTop: true,
   hotkey: 'Ctrl+Shift+B',
   model: null,
@@ -89,6 +98,12 @@ export function migrate(raw: unknown): Settings {
     reduceMotion: input.reduceMotion ?? DEFAULT_SETTINGS.reduceMotion,
     musicEnabled: input.musicEnabled ?? DEFAULT_SETTINGS.musicEnabled,
     voiceEnabled: input.voiceEnabled ?? DEFAULT_SETTINGS.voiceEnabled,
+    voiceName:
+      typeof input.voiceName === 'string' && input.voiceName.length > 0
+        ? input.voiceName
+        : null,
+    voicePitch: clampPitch(input.voicePitch ?? DEFAULT_PITCH),
+    voiceRate: clampRate(input.voiceRate ?? DEFAULT_RATE),
     alwaysOnTop: input.alwaysOnTop ?? DEFAULT_SETTINGS.alwaysOnTop,
     hotkey:
       typeof input.hotkey === 'string' && input.hotkey.length > 0
@@ -115,6 +130,8 @@ export function migrate(raw: unknown): Settings {
   };
 }
 
+let subscribed = false;
+
 interface SettingsStore {
   settings: Settings;
   loaded: boolean;
@@ -123,6 +140,22 @@ interface SettingsStore {
 }
 
 let backing: Store | null = null;
+
+/**
+ * Settings are shared, but each window has its own store instance backed by
+ * the same file. Without a broadcast, toggling the speaker in the chat panel
+ * would never reach the pet window that actually does the speaking.
+ */
+const SETTINGS_EVENT = 'bozo://settings';
+
+async function currentWindowLabel(): Promise<string> {
+  try {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+    return getCurrentWindow().label;
+  } catch {
+    return 'standalone';
+  }
+}
 
 async function openStore(): Promise<Store | null> {
   if (backing) return backing;
@@ -150,11 +183,27 @@ export const useSettings = create<SettingsStore>((set, get) => ({
       }
     }
     set({ settings: next, loaded: true });
+
+    if (!subscribed) {
+      subscribed = true;
+      const label = await currentWindowLabel();
+      try {
+        await listen<{ from: string; settings: unknown }>(SETTINGS_EVENT, (event) => {
+          // Our own broadcast comes back to us; applying it would be harmless
+          // but pointless, and it would fight an in-flight edit.
+          if (event.payload.from === label) return;
+          set({ settings: migrate(event.payload.settings) });
+        });
+      } catch {
+        // Not under Tauri: a single window, nothing to sync with.
+      }
+    }
   },
 
   async update(patch) {
     const next = { ...get().settings, ...patch };
     set({ settings: next });
+
     const store = await openStore();
     if (store) {
       try {
@@ -162,6 +211,12 @@ export const useSettings = create<SettingsStore>((set, get) => ({
       } catch {
         // Persisting failed; the in-memory value still applies this session.
       }
+    }
+
+    try {
+      await emit(SETTINGS_EVENT, { from: await currentWindowLabel(), settings: next });
+    } catch {
+      // No event bus outside Tauri.
     }
   },
 }));

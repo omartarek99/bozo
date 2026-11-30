@@ -107,3 +107,39 @@ pub fn is_chat_open<R: Runtime>(app: AppHandle<R>) -> bool {
         .and_then(|w| w.is_visible().ok())
         .unwrap_or(false)
 }
+
+/* ------------------------------------------------------------- settings */
+
+pub const SETTINGS_LABEL: &str = "settings";
+
+/// Settings is an ordinary window: resizable, decorated, centred. It is read
+/// and typed into at length, unlike the pet and the panel.
+#[tauri::command]
+pub async fn open_settings<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
+    if let Some(existing) = app.get_webview_window(SETTINGS_LABEL) {
+        existing.show().map_err(|e| e.to_string())?;
+        let _ = existing.unminimize();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+
+    let window = WebviewWindowBuilder::new(&app, SETTINGS_LABEL, WebviewUrl::default())
+        .title("Bozo — Settings")
+        .inner_size(460.0, 600.0)
+        .min_inner_size(380.0, 420.0)
+        .resizable(true)
+        .center()
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let _ = window.set_focus();
+    Ok(())
+}
+
+#[tauri::command]
+pub fn close_settings<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window(SETTINGS_LABEL) {
+        window.hide().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
