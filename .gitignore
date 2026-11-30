@@ -1,0 +1,31 @@
+# deps
+node_modules/
+.pnpm-store/
+
+# builds
+dist/
+dist-ssr/
+build/
+.astro/
+apps/desktop/src-tauri/target/
+target/
+
+# secrets — never commit
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+tauri-private.key
+tauri-private.key.enc
+
+# logs / os
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
