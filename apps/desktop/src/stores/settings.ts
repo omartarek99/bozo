@@ -1,0 +1,142 @@
+/**
+ * User settings, persisted to settings.json via tauri-plugin-store.
+ *
+ * Secrets never live here — the Anthropic API key goes to Windows Credential
+ * Manager from the Rust side (§2, §5.8) and is never written to this file.
+ */
+
+import { create } from 'zustand';
+import { load, type Store } from '@tauri-apps/plugin-store';
+
+import type { ActivityLevel } from '../fsm/types.ts';
+
+export const STORE_FILE = 'settings.json';
+
+/** Bumped when the shape changes, so migrations have something to switch on. */
+export const SETTINGS_VERSION = 1;
+
+export interface Settings {
+  version: number;
+  /** Integer sprite scale (§4: 2x / 3x / 4x). */
+  scale: 2 | 3 | 4;
+  activity: ActivityLevel;
+  sleepAfterMs: number;
+  reduceMotion: boolean;
+  musicEnabled: boolean;
+  voiceEnabled: boolean;
+  alwaysOnTop: boolean;
+  hotkey: string;
+  /** Last window position, in physical pixels. */
+  position: { x: number; y: number } | null;
+  /** ISO date of the last greeting, so Bozo waves once a day (§5.2). */
+  lastGreetedOn: string | null;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  version: SETTINGS_VERSION,
+  scale: 3,
+  activity: 'normal',
+  sleepAfterMs: 5 * 60 * 1000,
+  reduceMotion: false,
+  musicEnabled: true,
+  // §5.5: voice is off by default.
+  voiceEnabled: false,
+  alwaysOnTop: true,
+  hotkey: 'Ctrl+Shift+B',
+  position: null,
+  lastGreetedOn: null,
+};
+
+/**
+ * Bring a stored blob up to the current shape.
+ *
+ * Unknown or missing fields fall back to defaults rather than throwing, so a
+ * settings file from an older build can never stop Bozo from starting.
+ */
+export function migrate(raw: unknown): Settings {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_SETTINGS };
+  const input = raw as Partial<Settings>;
+
+  const scale = input.scale;
+  const activity = input.activity;
+
+  return {
+    version: SETTINGS_VERSION,
+    scale: scale === 2 || scale === 3 || scale === 4 ? scale : DEFAULT_SETTINGS.scale,
+    activity:
+      activity === 'calm' || activity === 'normal' || activity === 'hyper'
+        ? activity
+        : DEFAULT_SETTINGS.activity,
+    sleepAfterMs:
+      typeof input.sleepAfterMs === 'number' && input.sleepAfterMs > 0
+        ? input.sleepAfterMs
+        : DEFAULT_SETTINGS.sleepAfterMs,
+    reduceMotion: input.reduceMotion ?? DEFAULT_SETTINGS.reduceMotion,
+    musicEnabled: input.musicEnabled ?? DEFAULT_SETTINGS.musicEnabled,
+    voiceEnabled: input.voiceEnabled ?? DEFAULT_SETTINGS.voiceEnabled,
+    alwaysOnTop: input.alwaysOnTop ?? DEFAULT_SETTINGS.alwaysOnTop,
+    hotkey:
+      typeof input.hotkey === 'string' && input.hotkey.length > 0
+        ? input.hotkey
+        : DEFAULT_SETTINGS.hotkey,
+    position:
+      input.position &&
+      typeof input.position.x === 'number' &&
+      typeof input.position.y === 'number'
+        ? { x: input.position.x, y: input.position.y }
+        : null,
+    lastGreetedOn:
+      typeof input.lastGreetedOn === 'string' ? input.lastGreetedOn : null,
+  };
+}
+
+interface SettingsStore {
+  settings: Settings;
+  loaded: boolean;
+  init: () => Promise<void>;
+  update: (patch: Partial<Settings>) => Promise<void>;
+}
+
+let backing: Store | null = null;
+
+async function openStore(): Promise<Store | null> {
+  if (backing) return backing;
+  try {
+    backing = await load(STORE_FILE, { autoSave: true });
+    return backing;
+  } catch {
+    // Running outside Tauri (tests, plain browser): stay in memory.
+    return null;
+  }
+}
+
+export const useSettings = create<SettingsStore>((set, get) => ({
+  settings: { ...DEFAULT_SETTINGS },
+  loaded: false,
+
+  async init() {
+    const store = await openStore();
+    let next = { ...DEFAULT_SETTINGS };
+    if (store) {
+      try {
+        next = migrate(await store.get('settings'));
+      } catch {
+        next = { ...DEFAULT_SETTINGS };
+      }
+    }
+    set({ settings: next, loaded: true });
+  },
+
+  async update(patch) {
+    const next = { ...get().settings, ...patch };
+    set({ settings: next });
+    const store = await openStore();
+    if (store) {
+      try {
+        await store.set('settings', next);
+      } catch {
+        // Persisting failed; the in-memory value still applies this session.
+      }
+    }
+  },
+}));

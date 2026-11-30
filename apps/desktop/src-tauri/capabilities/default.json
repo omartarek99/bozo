@@ -1,0 +1,18 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Least-privilege set for the pet window. Window geometry, the cursor watch and anything touching secrets stay in Rust and are reached through Bozo's own commands, which need no capability entry.",
+  "windows": ["pet"],
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "core:window:allow-is-visible",
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:window:allow-scale-factor",
+    "store:default",
+    "global-shortcut:default",
+    "autostart:default",
+    "opener:allow-open-url"
+  ]
+}

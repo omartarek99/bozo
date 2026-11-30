@@ -96,6 +96,20 @@ export class BozoPlayer {
     return this.body.done;
   }
 
+  /** Index of the body frame currently on screen. */
+  get frameIndex(): number {
+    return this.body.frame;
+  }
+
+  /**
+   * Identifies the exact body frame on screen. Consumers that mirror the
+   * silhouette elsewhere — the desktop click-through — use this to notice
+   * when the shape has changed.
+   */
+  get frameKey(): string {
+    return `${this.body.name}:${this.body.frame}`;
+  }
+
   setAnimation(
     name: string,
     options: { restart?: boolean; onComplete?: () => void } = {},

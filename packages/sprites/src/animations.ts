@@ -147,6 +147,30 @@ const pickup: BodyAnim = {
   loop: false,
 };
 
+const fix: BodyAnim = {
+  note: 'Tightens himself up with the wrench. Random idle moment (§4 props).',
+  frames: [
+    { armR: 'tucked', prop: 'wrench', dy: 0 },
+    { armR: 'tucked', prop: 'wrench', dy: -1, antennaSway: 1, glow: 2 },
+    { armR: 'tucked', prop: 'wrench', dy: 0 },
+    { armR: 'tucked', prop: 'wrench', dy: -1, antennaSway: -1 },
+  ],
+  durations: [260, 200, 260, 200],
+  loop: true,
+};
+
+const laptop: BodyAnim = {
+  note: 'Types on the mini laptop. Played while a search runs (§4 props).',
+  frames: [
+    { armR: 'hold', armL: 'tucked', prop: 'laptop', dy: 0 },
+    { armR: 'tucked', armL: 'tucked', prop: 'laptop', dy: -1, glow: 2 },
+    { armR: 'hold', armL: 'tucked', prop: 'laptop', dy: 0 },
+    { armR: 'tucked', armL: 'tucked', prop: 'laptop', dy: -1 },
+  ],
+  durations: [180, 180, 180, 180],
+  loop: true,
+};
+
 const dance: BodyAnim = {
   note: 'Head bob plus arm swing. Frame timing is driven by detected beats; these durations are the 120 BPM default.',
   frames: [
@@ -217,6 +241,8 @@ export const ANIMATIONS = {
   think,
   sleep,
   pickup,
+  fix,
+  laptop,
   dance,
   listen,
   drag,

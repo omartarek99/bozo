@@ -316,9 +316,12 @@ function drawProp(g: Grid, prop: NonNullable<BodyOpts['prop']>, dy: number): voi
       g.plot(36, 29 + dy, 'K');
       break;
     case 'laptop':
-      g.panel(30, 38 + dy, 12, 5, 1, 'w', 'K');
-      g.panel(31, 33 + dy, 10, 6, 1, 'S', 'K');
-      g.fillRect(33, 35 + dy, 6, 2, 'T');
+      // Stands on the ground in front of Bozo, clear of the treads, with the
+      // hands drawn over the keyboard (see the draw order in drawBody).
+      g.panel(29, 41, 12, 5, 1, 'w', 'K');
+      g.hline(31, 43, 8, 'g');
+      g.panel(30, 35, 10, 7, 1, 'S', 'K');
+      g.fillRect(32, 37, 6, 3, 'T');
       break;
   }
 }
@@ -403,10 +406,12 @@ export function drawBody(opts: BodyOpts = {}): Grid {
   drawEars(g, o.ears === 'lit', o.headDx, headDy);
   drawHead(g, o.headDx, headDy);
   drawAntenna(g, { antennaSway: o.antennaSway, glow: o.glow }, headDy);
+  // Props go down before the raised arms, so a hand reads as resting on the
+  // crate or over the laptop keyboard rather than behind it.
+  if (o.prop) drawProp(g, o.prop, upperDy);
+
   if (inFront(o.armL)) drawArm(g, o.armL, -1, upperDy);
   if (inFront(o.armR)) drawArm(g, o.armR, 1, upperDy);
-
-  if (o.prop) drawProp(g, o.prop, upperDy);
   if (o.zzz) drawZzz(g, o.zzz);
   if (o.thought) drawThought(g);
 

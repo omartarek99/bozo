@@ -1,3 +1,10 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+
+# esbuild ships a platform binary via a postinstall script; Vite needs it.
+allowBuilds:
+  esbuild: true
+
+onlyBuiltDependencies:
+  - esbuild

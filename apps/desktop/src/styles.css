@@ -1,0 +1,121 @@
+/*
+ * The pet window is transparent: nothing here may paint a background on html
+ * or body, or Bozo would sit on a grey slab instead of on the desktop.
+ */
+
+:root {
+  /* Sampled from packages/sprites/palette.json so the UI and the sprite agree. */
+  --bozo-screen: #15323c;
+  --bozo-teal: #5ddbc8;
+  --bozo-teal-dark: #1f8277;
+  --bozo-outline: #0f1a22;
+  --bozo-white: #f3f8f8;
+  --bozo-yellow: #f8d44d;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  /* The window is click-through except on Bozo; nothing here should show a
+     text cursor or let the user select stray whitespace. */
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.bozo-canvas {
+  display: block;
+  image-rendering: pixelated;
+  cursor: grab;
+  /* Transparent pixels are handled by the OS-level click-through, but this
+     keeps the browser from showing a pointer over the canvas corners. */
+  touch-action: none;
+}
+
+.bozo-canvas:active {
+  cursor: grabbing;
+}
+
+/* ------------------------------------------------------------- the bubble */
+
+.bubble {
+  position: relative;
+  max-width: 200px;
+  margin-bottom: 6px;
+  padding: 6px 8px;
+  background: var(--bozo-white);
+  color: var(--bozo-outline);
+  font:
+    12px/1.35 ui-monospace,
+    "Cascadia Mono",
+    Consolas,
+    monospace;
+  /* Stepped shadows give a hard 2px pixel border with no anti-aliasing. */
+  box-shadow:
+    0 -2px 0 0 var(--bozo-outline),
+    0 2px 0 0 var(--bozo-outline),
+    -2px 0 0 0 var(--bozo-outline),
+    2px 0 0 0 var(--bozo-outline);
+  animation: bubble-in 120ms steps(3, end);
+}
+
+.bubble__text {
+  display: block;
+  word-break: break-word;
+}
+
+.bubble__tail {
+  position: absolute;
+  bottom: -6px;
+  width: 6px;
+  height: 6px;
+  background: var(--bozo-white);
+  box-shadow:
+    0 2px 0 0 var(--bozo-outline),
+    2px 0 0 0 var(--bozo-outline);
+}
+
+.bubble--left .bubble__tail {
+  left: 16px;
+}
+
+.bubble--right .bubble__tail {
+  right: 16px;
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble {
+    animation: none;
+  }
+}
