@@ -1,10 +1,13 @@
 //! Bozo — a tiny pixel-art robot that lives on your desktop.
 //!
 //! The Rust side owns everything the webview must never touch: OS window
-//! geometry, the cursor watch that drives click-through, the tray, and (from
-//! M3) the Anthropic API key and every call that uses it.
+//! geometry, the cursor watch that drives click-through, the tray, the
+//! Anthropic API key, and every call that uses it.
 
+mod chat_window;
+mod claude;
 mod pet;
+mod secrets;
 mod sys;
 mod tray;
 
@@ -12,8 +15,31 @@ use std::sync::atomic::Ordering;
 
 use tauri::{Emitter, Manager};
 use tauri_plugin_autostart::MacosLauncher;
+use tauri_plugin_sql::{Migration, MigrationKind};
 
+pub use claude::ChatState;
 pub use pet::PetState;
+
+/// Chat history lives in SQLite (§2). One table, newest-last.
+fn migrations() -> Vec<Migration> {
+    vec![Migration {
+        version: 1,
+        description: "chat history",
+        sql: "CREATE TABLE IF NOT EXISTS messages (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                role       TEXT    NOT NULL,
+                text       TEXT    NOT NULL DEFAULT '',
+                blocks     TEXT,
+                sources    TEXT,
+                emotion    TEXT,
+                action     TEXT,
+                tool_use_id TEXT,
+                created_at INTEGER NOT NULL
+              );
+              CREATE INDEX IF NOT EXISTS messages_created_at ON messages (created_at);",
+        kind: MigrationKind::Up,
+    }]
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -34,6 +60,11 @@ pub fn run() {
 
     builder
         .plugin(tauri_plugin_store::Builder::default().build())
+        .plugin(
+            tauri_plugin_sql::Builder::default()
+                .add_migrations("sqlite:bozo.db", migrations())
+                .build(),
+        )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
@@ -41,6 +72,7 @@ pub fn run() {
             None,
         ))
         .manage(PetState::default())
+        .manage(ChatState::default())
         .invoke_handler(tauri::generate_handler![
             pet::set_hit_mask,
             pet::set_drag_lock,
@@ -52,6 +84,17 @@ pub fn run() {
             pet::idle_millis,
             pet::drop_pet,
             pet::set_pet_visible,
+            chat_window::open_chat,
+            chat_window::close_chat,
+            chat_window::is_chat_open,
+            claude::send_message,
+            claude::cancel_message,
+            claude::has_api_key,
+            claude::api_key_hint,
+            claude::save_api_key,
+            claude::clear_api_key,
+            claude::test_api_key,
+            claude::available_models,
         ])
         .setup(|app| {
             let handle = app.handle().clone();

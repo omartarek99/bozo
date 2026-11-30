@@ -1,0 +1,94 @@
+# Bozo — Privacy
+
+What Bozo does with your data, in plain terms. This describes the software as
+built; anything not yet implemented is marked as such.
+
+**Short version:** Bozo has no servers. There is no account, no telemetry, and
+no analytics. The only thing that ever leaves your computer is the text of a
+conversation you started, and it goes to Anthropic, using your own API key.
+
+---
+
+## What leaves your computer
+
+**Only this:** when you send Bozo a message, the following goes to
+`api.anthropic.com` and nowhere else:
+
+- the text you typed
+- up to the last 20 messages of that conversation, for context
+- Bozo's system prompt (his personality and today's date)
+- your Anthropic API key, as the request's authentication header
+
+That's the complete list. Anthropic's handling of it is governed by their
+own terms and privacy policy, and the usage is billed to your account.
+
+**Web search.** Bozo can search the web to answer a question, capped at three
+searches per message. The search runs on Anthropic's infrastructure, not from
+your computer, so search engines never see your IP address. Your question — or
+a query derived from it — is what gets searched.
+
+**Nothing else is transmitted.** Not your username, not your machine name, not
+what else is open, not what music is playing, not how often you use the app.
+Bozo contacts exactly one host, `api.anthropic.com`, and the webview's Content
+Security Policy blocks it from contacting any host at all.
+
+## Your API key
+
+Stored in **Windows Credential Manager** under `xyz.bozo.desktop`, through the
+operating system's own credential API.
+
+- It is written and read only by Bozo's Rust process.
+- It is never sent to the part of Bozo that draws the window, so a bug in the
+  interface cannot leak it.
+- It is never written to the settings file, and never written to a log.
+- The interface can learn only two things about it: whether one exists, and its
+  last four characters, so a settings field can show `····EEEE`.
+
+Remove it at any time from Settings, or from Windows Credential Manager
+directly (Control Panel → Credential Manager → Windows Credentials).
+
+## What stays on your computer
+
+| | Where | Notes |
+|---|---|---|
+| Chat history | `bozo.db`, SQLite, in Bozo's app data folder | The most recent 200 messages. "Clear history" deletes them immediately |
+| Settings | `settings.json`, in Bozo's app data folder | Scale, activity level, voice and music toggles, window position. No secrets |
+| Logs | app data folder | Diagnostics only: no message content, no keys |
+
+None of these are synced, uploaded or shared.
+
+## Voice
+
+**Speaking (built in M4).** Bozo speaks using the voices already installed in
+Windows, through the browser's built-in speech engine. Which voices are
+available and whether any of them use a network service is a Windows setting,
+not a Bozo one — Bozo passes text to the system and does not choose.
+
+**Listening (M7, optional, not yet built).** The design commitment: speech
+recognition runs entirely on your computer with a local Whisper model
+downloaded on first use. Recorded audio is never uploaded and never written to
+disk. If that ever stops being true, this document changes first.
+
+## Music reactions (M5, not yet built)
+
+The design commitment, stated here so it is on the record before the code
+exists: Bozo listens to your computer's audio output to dance in time to it.
+
+- Audio is analysed **in memory only**: loudness and beat timing.
+- It is **never recorded, never written to disk, and never sent anywhere.**
+- Bozo reads the track title and artist from the Windows media session so he
+  can comment on what's playing. That stays on your computer too.
+- The feature can be switched off completely, and when it is off the audio
+  thread **stops** rather than idling.
+
+## Children and sensitive use
+
+Bozo relays whatever you type to a general-purpose AI model. He is not a
+counsellor, a doctor or a lawyer, and he is not designed for children.
+
+## Changes
+
+This file is versioned with the source. Its history is the honest record of
+what changed and when.
+
+**Questions or something that looks wrong:** open an issue on the repository.

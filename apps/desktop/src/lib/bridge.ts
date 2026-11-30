@@ -9,6 +9,24 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
+/** True when running inside Tauri rather than a plain browser tab. */
+export const inTauri = (): boolean =>
+  typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+/**
+ * `invoke` throws *synchronously* when the Tauri internals are absent, which
+ * takes down the calling render rather than rejecting a promise. Every call
+ * goes through here so a browser tab, a test, or a window that has not
+ * finished bootstrapping degrades instead of crashing.
+ */
+export function safeInvoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  try {
+    return invoke<T>(command, args);
+  } catch (error) {
+    return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+  }
+}
+
 export interface WorkArea {
   x: number;
   y: number;
@@ -35,7 +53,7 @@ export function setHitMask(
   originX: number,
   originY: number,
 ): Promise<void> {
-  return invoke('set_hit_mask', {
+  return safeInvoke('set_hit_mask', {
     // Tauri serialises a Uint8Array to a JSON number array; Rust wants Vec<u8>.
     bits: Array.from(bits),
     width,
@@ -47,27 +65,27 @@ export function setHitMask(
 }
 
 export const setDragLock = (locked: boolean): Promise<void> =>
-  invoke('set_drag_lock', { locked });
+  safeInvoke('set_drag_lock', { locked });
 
 export const movePetBy = (dx: number, dy: number): Promise<void> =>
-  invoke('move_pet_by', { dx, dy });
+  safeInvoke('move_pet_by', { dx, dy });
 
-export const petPosition = (): Promise<[number, number]> => invoke('pet_position');
+export const petPosition = (): Promise<[number, number]> => safeInvoke('pet_position');
 
 export const placeOnTaskbar = (margin?: number): Promise<void> =>
-  invoke('place_on_taskbar', { margin: margin ?? null });
+  safeInvoke('place_on_taskbar', { margin: margin ?? null });
 
 export const restorePosition = (x: number, y: number): Promise<boolean> =>
-  invoke('restore_position', { x, y });
+  safeInvoke('restore_position', { x, y });
 
-export const workArea = (): Promise<WorkArea> => invoke('work_area');
+export const workArea = (): Promise<WorkArea> => safeInvoke('work_area');
 
-export const idleMillis = (): Promise<number> => invoke('idle_millis');
+export const idleMillis = (): Promise<number> => safeInvoke('idle_millis');
 
-export const dropPet = (): Promise<void> => invoke('drop_pet');
+export const dropPet = (): Promise<void> => safeInvoke('drop_pet');
 
 export const setPetVisible = (visible: boolean): Promise<void> =>
-  invoke('set_pet_visible', { visible });
+  safeInvoke('set_pet_visible', { visible });
 
 /* --------------------------------------------------------------- events */
 
@@ -83,6 +101,3 @@ export const onTrayMenu = (handler: (id: string) => void): Promise<UnlistenFn> =
 export const onVisibility = (handler: (visible: boolean) => void): Promise<UnlistenFn> =>
   listen<boolean>('bozo://visibility', (e) => handler(e.payload));
 
-/** True when running inside Tauri rather than a plain browser tab. */
-export const inTauri = (): boolean =>
-  typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

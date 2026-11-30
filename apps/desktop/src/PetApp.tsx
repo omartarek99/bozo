@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PetStage } from './components/PetStage.tsx';
 import { SpeechBubble } from './components/SpeechBubble.tsx';
 import { useBozo } from './fsm/useBozo.ts';
-import type { BozoConfig } from './fsm/types.ts';
+import type { BozoConfig, Emotion, ReplyAction } from './fsm/types.ts';
 import {
   inTauri,
   onTrayMenu,
@@ -18,13 +18,17 @@ import {
   setPetVisible,
   workArea,
 } from './lib/bridge.ts';
+import { onChatEvents, openChat } from './lib/chat.ts';
 import { useSettings } from './stores/settings.ts';
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-export default function App() {
+/** A short reply fits in the bubble; a long one belongs in the panel (§5.3). */
+const BUBBLE_MAX = 140;
+
+export default function PetApp() {
   const { settings, loaded, init, update } = useSettings();
   const [bubbleSide, setBubbleSide] = useState<'left' | 'right'>('left');
   const placed = useRef(false);
@@ -109,11 +113,101 @@ export default function App() {
 
   /* ----------------------------------------------------------------- tray */
 
-  const openChat = useCallback(() => {
-    // The chat panel arrives in M3; until then this is the single place that
-    // decides what "open the chat" means.
-    console.info('Bozo: chat requested');
+  const requestChat = useCallback(() => {
+    void openChat().catch(() => {});
   }, []);
+
+  // §5.3: the chat also opens on a global hotkey, configurable in settings.
+  useEffect(() => {
+    if (!inTauri() || !loaded) return;
+    const combo = settings.hotkey;
+    let registered = false;
+
+    void (async () => {
+      try {
+        const { register, unregister, isRegistered } = await import(
+          '@tauri-apps/plugin-global-shortcut'
+        );
+        if (await isRegistered(combo)) await unregister(combo);
+        await register(combo, (event) => {
+          // The plugin fires on both press and release.
+          if (event.state === 'Pressed') requestChat();
+        });
+        registered = true;
+      } catch {
+        // Another app already owns the combo; the tray and double-click still work.
+      }
+    })();
+
+    return () => {
+      if (!registered) return;
+      void import('@tauri-apps/plugin-global-shortcut')
+        .then(({ unregister }) => unregister(combo))
+        .catch(() => {});
+    };
+  }, [loaded, settings.hotkey, requestChat]);
+
+  /* ---------------------------------------- react to the conversation */
+
+  // Rust broadcasts the chat stream to every window, so the pet reacts to the
+  // same events the panel renders — no extra plumbing between the two windows.
+  useEffect(() => {
+    if (!inTauri()) return;
+    let unlisten: (() => void) | null = null;
+    let dead = false;
+    let streamed = '';
+
+    void onChatEvents({
+      onStart: () => {
+        streamed = '';
+        send({ type: 'thinkStart' });
+      },
+      onDelta: (text) => {
+        streamed += text;
+        if (streamed.length <= BUBBLE_MAX) {
+          send({
+            type: 'replyStart',
+            emotion: 'neutral',
+            action: 'none',
+            text: streamed,
+          });
+        }
+      },
+      onFeeling: (feeling) => {
+        // The emotion lands once Bozo has written his reply, so this is the
+        // point where his face and body catch up with what he said.
+        send({
+          type: 'replyStart',
+          emotion: feeling.emotion as Emotion,
+          action: feeling.action as ReplyAction,
+          ...(streamed.length > 0 && streamed.length <= BUBBLE_MAX
+            ? { text: streamed }
+            : {}),
+        });
+      },
+      onDone: () => {
+        send({ type: 'replyEnd' });
+      },
+      onError: (error) => {
+        if (error.kind === 'cancelled') {
+          send({ type: 'replyEnd' });
+          return;
+        }
+        send({
+          type: 'say',
+          text: error.message,
+          emotion: error.kind === 'offline' ? 'sad' : 'annoyed',
+        });
+      },
+    })
+      .then((fn) => (dead ? fn() : (unlisten = fn)))
+      .catch(() => {});
+
+    return () => {
+      dead = true;
+      unlisten?.();
+    };
+  }, [send]);
 
   useEffect(() => {
     if (!inTauri()) return;
@@ -124,7 +218,7 @@ export default function App() {
       switch (id) {
         case 'chat':
           send({ type: 'doubleClick' });
-          openChat();
+          requestChat();
           break;
         case 'mute':
           void update({ voiceEnabled: !settings.voiceEnabled });
@@ -149,7 +243,7 @@ export default function App() {
       dead = true;
       unlisten?.();
     };
-  }, [send, openChat, update, settings.voiceEnabled, settings.musicEnabled]);
+  }, [send, requestChat, update, settings.voiceEnabled, settings.musicEnabled]);
 
   return (
     <div className="stage">
@@ -159,7 +253,7 @@ export default function App() {
         send={send}
         scale={settings.scale}
         reduceMotion={settings.reduceMotion}
-        onOpenChat={openChat}
+        onOpenChat={requestChat}
       />
     </div>
   );

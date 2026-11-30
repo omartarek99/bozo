@@ -26,6 +26,8 @@ export interface Settings {
   voiceEnabled: boolean;
   alwaysOnTop: boolean;
   hotkey: string;
+  /** Anthropic model id. Null means Bozo's default (§2). */
+  model: string | null;
   /** Last window position, in physical pixels. */
   position: { x: number; y: number } | null;
   /** ISO date of the last greeting, so Bozo waves once a day (§5.2). */
@@ -43,6 +45,7 @@ export const DEFAULT_SETTINGS: Settings = {
   voiceEnabled: false,
   alwaysOnTop: true,
   hotkey: 'Ctrl+Shift+B',
+  model: null,
   position: null,
   lastGreetedOn: null,
 };
@@ -79,6 +82,7 @@ export function migrate(raw: unknown): Settings {
       typeof input.hotkey === 'string' && input.hotkey.length > 0
         ? input.hotkey
         : DEFAULT_SETTINGS.hotkey,
+    model: typeof input.model === 'string' && input.model.length > 0 ? input.model : null,
     position:
       input.position &&
       typeof input.position.x === 'number' &&
