@@ -24,6 +24,7 @@ import type { ActivityLevel } from '../fsm/types.ts';
 import { DEFAULT_ENDPOINT, useSettings } from '../stores/settings.ts';
 import { DEFAULT_PITCH, DEFAULT_RATE } from '../voice/speech.ts';
 import { useVoice } from '../voice/useVoice.ts';
+import { audioOutputName } from '../music/useMusic.ts';
 
 const ACTIVITY: Array<{ value: ActivityLevel; label: string }> = [
   { value: 'calm', label: 'Calm' },
@@ -44,6 +45,7 @@ export default function SettingsApp() {
   const [models, setModels] = useState<ModelOption[]>([]);
   const [endpointModels, setEndpointModels] = useState<string[] | null>(null);
   const [endpointProblem, setEndpointProblem] = useState<string | null>(null);
+  const [outputDevice, setOutputDevice] = useState<string | null>(null);
 
   // This window speaks only to preview a voice; the pet window does the real
   // talking. Its toggle is forced on so Preview works while voice is off.
@@ -61,6 +63,7 @@ export default function SettingsApp() {
   useEffect(() => {
     void apiKeyHint().then(setKeyTail).catch(() => setKeyTail(null));
     void availableModels().then(setModels).catch(() => setModels([]));
+    void audioOutputName().then(setOutputDevice).catch(() => setOutputDevice(null));
   }, []);
 
   const probeEndpoint = useCallback(async () => {
@@ -312,6 +315,58 @@ export default function SettingsApp() {
           </button>
         </div>
         {!voice.supported && <p className="note">This window has no speech engine.</p>}
+      </section>
+
+      {/* ------------------------------------------------------- music */}
+      <section className="group">
+        <h2 className="group__name">Music</h2>
+
+        <div className="field field--inline">
+          <label className="field__label" htmlFor="music-on">
+            Dance to what's playing
+          </label>
+          <input
+            id="music-on"
+            type="checkbox"
+            checked={settings.musicEnabled}
+            onChange={(event) => void update({ musicEnabled: event.target.checked })}
+          />
+        </div>
+
+        <div className="field">
+          <label className="field__label" htmlFor="sensitivity">
+            Sensitivity{' '}
+            <span className="value">
+              {settings.musicSensitivity < 0.34
+                ? 'eager'
+                : settings.musicSensitivity > 0.66
+                  ? 'fussy'
+                  : 'normal'}
+            </span>
+          </label>
+          <input
+            id="sensitivity"
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={settings.musicSensitivity}
+            onChange={(event) => void update({ musicSensitivity: Number(event.target.value) })}
+            disabled={!settings.musicEnabled}
+          />
+        </div>
+
+        {outputDevice && (
+          <p className="note">
+            Listening to <strong>{outputDevice}</strong>.
+          </p>
+        )}
+        <p className="note">
+          Bozo listens to what your speakers are playing, never your microphone. The
+          sound is measured for loudness and beat and then discarded — never recorded,
+          never saved, never sent anywhere. Switching this off stops the listening
+          entirely.
+        </p>
       </section>
 
       {/* -------------------------------------------------- appearance */}

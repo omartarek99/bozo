@@ -28,6 +28,8 @@ export interface Settings {
   sleepAfterMs: number;
   reduceMotion: boolean;
   musicEnabled: boolean;
+  /** 0 = dance to almost anything, 1 = only obvious beats (§5.7). */
+  musicSensitivity: number;
   voiceEnabled: boolean;
   /** Installed Windows voice to speak with. Null means pick a sensible one. */
   voiceName: string | null;
@@ -56,6 +58,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sleepAfterMs: 5 * 60 * 1000,
   reduceMotion: false,
   musicEnabled: true,
+  musicSensitivity: 0.5,
   // §5.5: voice is off by default.
   voiceEnabled: false,
   voiceName: null,
@@ -97,6 +100,10 @@ export function migrate(raw: unknown): Settings {
         : DEFAULT_SETTINGS.sleepAfterMs,
     reduceMotion: input.reduceMotion ?? DEFAULT_SETTINGS.reduceMotion,
     musicEnabled: input.musicEnabled ?? DEFAULT_SETTINGS.musicEnabled,
+    musicSensitivity:
+      typeof input.musicSensitivity === 'number' && Number.isFinite(input.musicSensitivity)
+        ? Math.min(1, Math.max(0, input.musicSensitivity))
+        : DEFAULT_SETTINGS.musicSensitivity,
     voiceEnabled: input.voiceEnabled ?? DEFAULT_SETTINGS.voiceEnabled,
     voiceName:
       typeof input.voiceName === 'string' && input.voiceName.length > 0

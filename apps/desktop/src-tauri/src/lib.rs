@@ -4,8 +4,11 @@
 //! geometry, the cursor watch that drives click-through, the tray, the
 //! Anthropic API key, and every call that uses it.
 
+mod audio;
+mod beat;
 mod chat_window;
 mod claude;
+mod media;
 mod openai;
 mod pet;
 mod secrets;
@@ -74,6 +77,7 @@ pub fn run() {
         ))
         .manage(PetState::default())
         .manage(ChatState::default())
+        .manage(audio::MusicState::default())
         .invoke_handler(tauri::generate_handler![
             pet::set_hit_mask,
             pet::set_drag_lock,
@@ -99,6 +103,11 @@ pub fn run() {
             claude::test_api_key,
             claude::available_models,
             claude::list_endpoint_models,
+            audio::start_music,
+            audio::stop_music,
+            audio::music_running,
+            audio::audio_output_name,
+            media::current_track,
         ])
         .setup(|app| {
             let handle = app.handle().clone();

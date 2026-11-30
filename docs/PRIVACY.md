@@ -106,17 +106,31 @@ recognition runs entirely on your computer with a local Whisper model
 downloaded on first use. Recorded audio is never uploaded and never written to
 disk. If that ever stops being true, this document changes first.
 
-## Music reactions (M5, not yet built)
+## Music reactions
 
-The design commitment, stated here so it is on the record before the code
-exists: Bozo listens to your computer's audio output to dance in time to it.
+Bozo listens to your computer's audio output so he can dance in time to it.
 
-- Audio is analysed **in memory only**: loudness and beat timing.
-- It is **never recorded, never written to disk, and never sent anywhere.**
-- Bozo reads the track title and artist from the Windows media session so he
-  can comment on what's playing. That stays on your computer too.
-- The feature can be switched off completely, and when it is off the audio
-  thread **stops** rather than idling.
+**What he listens to.** The **output** device — what your speakers are
+playing — captured through Windows loopback. **Never your microphone.** Bozo
+does not open, and does not ask for, any recording device. Settings names the
+exact output device he is listening to.
+
+**What happens to the sound.** Each 21-millisecond slice is reduced to a single
+loudness number, used to decide whether a beat just landed, and then discarded.
+No audio is buffered beyond that slice, and none of it is **recorded, written
+to disk, or sent anywhere**. There is no code in Bozo that can save or transmit
+audio — what leaves the audio thread is three numbers: loudness, whether a beat
+landed, and an estimated tempo.
+
+**Track names.** Bozo reads the title and artist from the Windows media
+session — the same information the volume flyout shows, published by Spotify,
+your browser and so on — so he can say "Ooh, *{title}*!". Read-only: he never
+controls playback, and the track name never leaves your computer.
+
+**Switching it off.** The toggle in Settings, or "Music reactions" in the tray,
+**stops the capture thread and releases the device**. It does not idle in the
+background. You can confirm this in Windows: the microphone-and-speaker
+indicator for Bozo disappears.
 
 ## Children and sensitive use
 

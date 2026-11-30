@@ -27,6 +27,7 @@ import {
 } from './lib/chat.ts';
 import { useSettings } from './stores/settings.ts';
 import { useVoice } from './voice/useVoice.ts';
+import { useMusic } from './music/useMusic.ts';
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -87,6 +88,10 @@ export default function PetApp() {
       [send],
     ),
   );
+
+  /* ------------------------------------------------------------- music */
+
+  const music = useMusic(settings.musicEnabled, settings.musicSensitivity, send);
 
   // Held in a ref so the chat event subscription does not need re-binding
   // every time a voice setting changes.
@@ -330,14 +335,15 @@ export default function PetApp() {
 
   return (
     <div className="stage">
-      <SpeechBubble text={state.bubble} side={bubbleSide} />
+      <SpeechBubble text={music.trackBubble ?? state.bubble} side={bubbleSide} />
       <PetStage
         state={state}
         send={send}
         scale={settings.scale}
         reduceMotion={settings.reduceMotion}
         onOpenChat={requestChat}
-        boundaryTick={voice.boundary}
+        boundaryTick={voice.boundary + music.beat}
+        bpm={state.name === 'dancing' ? music.bpm : null}
       />
     </div>
   );

@@ -27,6 +27,11 @@ interface Props {
    * that has nothing to do with it (§5.5).
    */
   boundaryTick?: number;
+  /**
+   * Detected tempo while dancing. The dance frames are authored at 120 BPM,
+   * so this scales playback to match the track (§5.6).
+   */
+  bpm?: number | null;
 }
 
 interface DragSession {
@@ -42,6 +47,7 @@ export function PetStage({
   reduceMotion,
   onOpenChat,
   boundaryTick = 0,
+  bpm = null,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const playerRef = useRef<BozoPlayer | null>(null);
@@ -110,11 +116,16 @@ export function PetStage({
     playerRef.current?.setFace(state.face, { restart: true });
   }, [state.face]);
 
-  // Word boundaries drive the mouth while Bozo is speaking.
+  // Word boundaries, and detected beats, drive the frame directly.
   useEffect(() => {
     if (boundaryTick === 0) return;
     playerRef.current?.stepFrame();
   }, [boundaryTick]);
+
+  // The dance is authored at 120 BPM; match whatever is actually playing.
+  useEffect(() => {
+    playerRef.current?.setSpeed(bpm ? bpm / 120 : 1);
+  }, [bpm]);
 
   /* ------------------------------------------------ silhouette -> Rust */
 
