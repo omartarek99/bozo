@@ -13,6 +13,7 @@ import {
   sendMessage,
   type ChatError,
   type Feeling,
+  type ProviderSelection,
 } from '../lib/chat.ts';
 import {
   append,
@@ -62,7 +63,7 @@ function textFromBlocks(blocks: unknown[]): string {
 
 const EMPTY_STREAM: Streaming = { text: '', sources: [], searching: null };
 
-export function useChat(model: string | null): UseChat {
+export function useChat(model: string | null, provider: ProviderSelection): UseChat {
   const [messages, setMessages] = useState<StoredMessage[]>([]);
   const [streaming, setStreaming] = useState<Streaming | null>(null);
   const [status, setStatus] = useState<ChatStatus>('idle');
@@ -198,7 +199,7 @@ export function useChat(model: string | null): UseChat {
       setStreaming({ ...EMPTY_STREAM });
       void append(userMessage).catch(() => {});
 
-      void sendMessage(toApiMessages(contextWindow(next)), model).catch(() => {
+      void sendMessage(toApiMessages(contextWindow(next)), model, provider).catch(() => {
         setError({
           kind: 'api_error',
           message: "Something went wrong on my end. Beep.",
@@ -207,7 +208,7 @@ export function useChat(model: string | null): UseChat {
         resetStream();
       });
     },
-    [model, status, resetStream],
+    [model, provider, status, resetStream],
   );
 
   const stop = useCallback(() => {

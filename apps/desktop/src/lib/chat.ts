@@ -19,6 +19,7 @@ export interface ChatError {
     | 'rate_limited'
     | 'server_error'
     | 'cancelled'
+    | 'no_endpoint'
     | 'api_error';
   message: string;
   retryable: boolean;
@@ -42,13 +43,47 @@ export interface ModelOption {
 
 /* -------------------------------------------------------------- commands */
 
+/** Which brain Bozo thinks with for this request. */
+export interface ProviderSelection {
+  kind: 'anthropic' | 'openai-compatible';
+  /** Base URL of the OpenAI-compatible endpoint; ignored for Anthropic. */
+  baseUrl: string | null;
+  /** Model at that endpoint; ignored for Anthropic. */
+  model: string | null;
+}
+
+/** Which key slot a command refers to. */
+export type KeySlot = 'anthropic' | 'open-ai-compatible';
+
+/**
+ * The message to show for a rejected command.
+ *
+ * A rejection can be a `ChatError` from Bozo, written in his voice, or a raw
+ * JavaScript error from the IPC layer. Both have a `.message`, so the only way
+ * to tell them apart is the `kind` tag — without this check the user gets
+ * shown something like "Cannot read properties of undefined".
+ */
+export function chatErrorMessage(raw: unknown, fallback: string): string {
+  if (
+    raw !== null &&
+    typeof raw === 'object' &&
+    'kind' in raw &&
+    typeof (raw as ChatError).message === 'string'
+  ) {
+    return (raw as ChatError).message;
+  }
+  return fallback;
+}
+
 export const sendMessage = (
   messages: ApiMessage[],
   model: string | null,
+  provider: ProviderSelection,
 ): Promise<void> =>
   safeInvoke('send_message', {
     messages,
     model,
+    provider,
     // The system prompt needs today's date (§5.4), and only the frontend
     // knows the user's local date.
     today: new Date().toISOString().slice(0, 10),
@@ -56,11 +91,19 @@ export const sendMessage = (
 
 export const cancelMessage = (): Promise<void> => safeInvoke('cancel_message');
 
-export const hasApiKey = (): Promise<boolean> => safeInvoke('has_api_key');
-export const apiKeyHint = (): Promise<string | null> => safeInvoke('api_key_hint');
-export const saveApiKey = (key: string): Promise<void> => safeInvoke('save_api_key', { key });
-export const clearApiKey = (): Promise<void> => safeInvoke('clear_api_key');
+export const hasApiKey = (slot?: KeySlot): Promise<boolean> =>
+  safeInvoke('has_api_key', { slot: slot ?? null });
+export const apiKeyHint = (slot?: KeySlot): Promise<string | null> =>
+  safeInvoke('api_key_hint', { slot: slot ?? null });
+export const saveApiKey = (key: string, slot?: KeySlot): Promise<void> =>
+  safeInvoke('save_api_key', { key, slot: slot ?? null });
+export const clearApiKey = (slot?: KeySlot): Promise<void> =>
+  safeInvoke('clear_api_key', { slot: slot ?? null });
 export const availableModels = (): Promise<ModelOption[]> => safeInvoke('available_models');
+
+/** Ask an endpoint what models it offers. Rejects with a ChatError. */
+export const listEndpointModels = (baseUrl: string | null): Promise<string[]> =>
+  safeInvoke('list_endpoint_models', { baseUrl });
 
 /** Validates a key with a one-token call. Rejects with a ChatError. */
 export const testApiKey = (key: string | null): Promise<boolean> =>

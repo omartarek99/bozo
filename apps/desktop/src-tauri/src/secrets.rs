@@ -1,20 +1,43 @@
-//! The Anthropic API key, kept in Windows Credential Manager.
+//! API keys, kept in Windows Credential Manager.
 //!
-//! The key is written here and read here. It is never returned to the webview,
+//! Keys are written here and read here. They are never returned to the webview,
 //! never put in the settings file, and never written to a log — §5.8. The only
 //! things the frontend can learn are whether a key exists and what its last
 //! four characters are, which is enough to render a masked field.
+//!
+//! Two slots, because Bozo can think with either Anthropic or any
+//! OpenAI-compatible endpoint:
+//!
+//!  * `anthropic-api-key` — Claude, the default.
+//!  * `openai-compatible-key` — a free cloud tier such as Groq or OpenRouter.
+//!    A local runner like Ollama needs no key at all, so this slot stays empty.
 
 use keyring::Entry;
 
 const SERVICE: &str = "xyz.bozo.desktop";
-const ACCOUNT: &str = "anthropic-api-key";
+
+/// Which key slot a call refers to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Slot {
+    Anthropic,
+    OpenAiCompatible,
+}
+
+impl Slot {
+    fn account(self) -> &'static str {
+        match self {
+            Slot::Anthropic => "anthropic-api-key",
+            Slot::OpenAiCompatible => "openai-compatible-key",
+        }
+    }
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum SecretError {
     #[error("no API key is stored")]
     Missing,
-    #[error("that does not look like an Anthropic API key")]
+    #[error("that does not look like an API key")]
     Malformed,
     #[error("Windows Credential Manager said: {0}")]
     Store(String),
@@ -29,8 +52,8 @@ impl From<keyring::Error> for SecretError {
     }
 }
 
-fn entry() -> Result<Entry, SecretError> {
-    Entry::new(SERVICE, ACCOUNT).map_err(SecretError::from)
+fn entry(slot: Slot) -> Result<Entry, SecretError> {
+    Entry::new(SERVICE, slot.account()).map_err(SecretError::from)
 }
 
 /// Rejects obvious non-keys before they reach the network.
@@ -47,33 +70,47 @@ pub fn looks_like_key(candidate: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
-pub fn store(key: &str) -> Result<(), SecretError> {
+/// The same check, relaxed for third-party providers.
+///
+/// Groq keys start `gsk_`, OpenRouter `sk-or-`, and a self-hosted gateway can
+/// use anything at all, so this only insists on something key-shaped: long
+/// enough, and free of whitespace that would mean two things got pasted.
+pub fn looks_like_foreign_key(candidate: &str) -> bool {
+    let trimmed = candidate.trim();
+    trimmed.len() >= 16 && !trimmed.contains(char::is_whitespace) && !trimmed.starts_with("http")
+}
+
+pub fn store(slot: Slot, key: &str) -> Result<(), SecretError> {
     let key = key.trim();
-    if !looks_like_key(key) {
+    let acceptable = match slot {
+        Slot::Anthropic => looks_like_key(key),
+        Slot::OpenAiCompatible => looks_like_foreign_key(key),
+    };
+    if !acceptable {
         return Err(SecretError::Malformed);
     }
-    entry()?.set_password(key).map_err(SecretError::from)
+    entry(slot)?.set_password(key).map_err(SecretError::from)
 }
 
-pub fn load() -> Result<String, SecretError> {
-    entry()?.get_password().map_err(SecretError::from)
+pub fn load(slot: Slot) -> Result<String, SecretError> {
+    entry(slot)?.get_password().map_err(SecretError::from)
 }
 
-pub fn clear() -> Result<(), SecretError> {
-    match entry()?.delete_credential() {
+pub fn clear(slot: Slot) -> Result<(), SecretError> {
+    match entry(slot)?.delete_credential() {
         Ok(()) => Ok(()),
         Err(keyring::Error::NoEntry) => Ok(()),
         Err(other) => Err(SecretError::Store(other.to_string())),
     }
 }
 
-pub fn exists() -> bool {
-    load().is_ok()
+pub fn exists(slot: Slot) -> bool {
+    load(slot).is_ok()
 }
 
 /// Last four characters, for a masked settings field. Never the whole key.
-pub fn hint() -> Option<String> {
-    let key = load().ok()?;
+pub fn hint(slot: Slot) -> Option<String> {
+    let key = load(slot).ok()?;
     let tail: String = key
         .chars()
         .rev()
@@ -90,7 +127,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn accepts_a_plausible_key() {
+    fn accepts_a_plausible_anthropic_key() {
         assert!(looks_like_key("sk-ant-api03-AAAABBBBCCCCDDDDEEEE"));
         assert!(looks_like_key("  sk-ant-api03-AAAABBBBCCCCDDDDEEEE  "));
     }
@@ -113,8 +150,33 @@ mod tests {
     }
 
     #[test]
+    fn foreign_keys_are_allowed_their_own_prefixes() {
+        // Groq, OpenRouter and a self-hosted gateway all look different, so
+        // the Anthropic prefix rule must not be applied to them.
+        assert!(looks_like_foreign_key("gsk_AAAABBBBCCCCDDDDEEEE"));
+        assert!(looks_like_foreign_key("sk-or-v1-AAAABBBBCCCCDDDD"));
+        assert!(looks_like_foreign_key("my-gateway-token-123456"));
+
+        assert!(!looks_like_foreign_key("short"));
+        assert!(!looks_like_foreign_key("two things AAAABBBBCCCC"));
+        assert!(!looks_like_foreign_key("http://localhost:11434/v1"));
+    }
+
+    #[test]
     fn storing_junk_is_refused_before_it_reaches_the_keychain() {
-        assert!(matches!(store("nope"), Err(SecretError::Malformed)));
+        assert!(matches!(
+            store(Slot::Anthropic, "nope"),
+            Err(SecretError::Malformed)
+        ));
+        assert!(matches!(
+            store(Slot::OpenAiCompatible, "nope"),
+            Err(SecretError::Malformed)
+        ));
+    }
+
+    #[test]
+    fn the_two_slots_are_distinct() {
+        assert_ne!(Slot::Anthropic.account(), Slot::OpenAiCompatible.account());
     }
 
     /// Round-trips through the real Credential Manager. Ignored by default so
@@ -124,12 +186,12 @@ mod tests {
     #[ignore = "touches the real Windows Credential Manager"]
     fn round_trips_through_the_credential_store() {
         let key = "sk-ant-test-AAAABBBBCCCCDDDDEEEE";
-        store(key).expect("store");
-        assert_eq!(load().expect("load"), key);
-        assert_eq!(hint().as_deref(), Some("EEEE"));
-        clear().expect("clear");
-        assert!(!exists());
+        store(Slot::Anthropic, key).expect("store");
+        assert_eq!(load(Slot::Anthropic).expect("load"), key);
+        assert_eq!(hint(Slot::Anthropic).as_deref(), Some("EEEE"));
+        clear(Slot::Anthropic).expect("clear");
+        assert!(!exists(Slot::Anthropic));
         // Clearing twice must not error.
-        clear().expect("second clear");
+        clear(Slot::Anthropic).expect("second clear");
     }
 }

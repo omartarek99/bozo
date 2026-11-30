@@ -73,9 +73,29 @@ hoped for: `machine.test.ts` drives every state, leaves it alone for twenty
 simulated minutes, and asserts it either comes home to idle or is waiting on an
 event that is shown to release it.
 
+## Two brains
+
+Bozo thinks with either Anthropic or any OpenAI-compatible endpoint, chosen on
+first run and switchable in Settings.
+
+| | `claude.rs` | `openai.rs` |
+|---|---|---|
+| Cost | Billed per message | Free on a local model |
+| Web search | `web_search_20260318`, 3 per message | None — Bozo says he can't look it up |
+| Emotion | `set_feeling` strict tool call | `[mood:… action:…]` marker, filtered out of the stream |
+| Key | Credential Manager | None locally; one slot for hosted endpoints |
+
+The free path's default is Ollama on `http://localhost:11434/v1`. The same code
+covers LM Studio, llama.cpp, Groq and OpenRouter — only the base URL changes.
+
+Small models are unreliable at tool calling, which is why the emotion comes back
+as a marker there. `MoodFilter` holds back any text that might be the start of
+one, so the marker never appears on screen even though it streams in token by
+token like everything else.
+
 ## Security
 
 The webview has a strict CSP and a least-privilege capability set. Window
-geometry, the cursor watch and — from M3 — the Anthropic API key and every call
-that uses it stay in Rust. The key is never an IPC payload, never in the
-settings file, and never logged.
+geometry, the cursor watch, both API keys and every call that uses them stay in
+Rust. A key is never an IPC payload, never in the settings file, and never
+logged.

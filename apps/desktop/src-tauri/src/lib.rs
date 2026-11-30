@@ -6,6 +6,7 @@
 
 mod chat_window;
 mod claude;
+mod openai;
 mod pet;
 mod secrets;
 mod sys;
@@ -95,6 +96,7 @@ pub fn run() {
             claude::clear_api_key,
             claude::test_api_key,
             claude::available_models,
+            claude::list_endpoint_models,
         ])
         .setup(|app| {
             let handle = app.handle().clone();

@@ -1,23 +1,67 @@
 /**
- * First run: getting an Anthropic API key in (§5.7).
+ * First run: choosing what Bozo thinks with (§5.7).
  *
- * The key is validated with a one-token call before it is stored, so a typo is
- * caught here rather than at the first real question. It goes straight to
- * Windows Credential Manager from Rust and never comes back to this window.
+ * Two routes. Claude costs money per message but can search the web. An
+ * OpenAI-compatible endpoint — Ollama on this computer, or a free cloud tier —
+ * costs nothing but cannot search. The tradeoff is stated here rather than
+ * discovered later.
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
-import { saveApiKey, testApiKey, type ChatError } from '../lib/chat.ts';
+import { chatErrorMessage, listEndpointModels, saveApiKey, testApiKey } from '../lib/chat.ts';
+import { DEFAULT_ENDPOINT, useSettings } from '../stores/settings.ts';
 
 const CONSOLE_URL = 'https://console.anthropic.com/settings/keys';
+const OLLAMA_URL = 'https://ollama.com/download';
+
+type Route = 'choose' | 'claude' | 'free';
 
 interface Props {
   onDone: () => void;
 }
 
 export function Onboarding({ onDone }: Props) {
+  const [route, setRoute] = useState<Route>('choose');
+
+  if (route === 'claude') {
+    return <ClaudeRoute onBack={() => setRoute('choose')} onDone={onDone} />;
+  }
+  if (route === 'free') {
+    return <FreeRoute onBack={() => setRoute('choose')} onDone={onDone} />;
+  }
+
+  return (
+    <div className="onboard">
+      <h1 className="onboard__title">Hi! I'm Bozo.</h1>
+      <p className="onboard__lede">I need something to think with. Two ways to do it.</p>
+
+      <button type="button" className="choice" onClick={() => setRoute('free')}>
+        <span className="choice__name">Free, on this computer</span>
+        <span className="choice__detail">
+          Runs a model locally with Ollama. No key, no bills, works offline. I can't
+          search the web this way, and I'll be a bit slower.
+        </span>
+      </button>
+
+      <button type="button" className="choice" onClick={() => setRoute('claude')}>
+        <span className="choice__name">Claude</span>
+        <span className="choice__detail">
+          Sharper answers and I can search the web. Needs an Anthropic API key, and
+          each message is billed to your own account.
+        </span>
+      </button>
+
+      <p className="onboard__note">You can switch later in Settings.</p>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------- Claude */
+
+function ClaudeRoute({ onBack, onDone }: { onBack: () => void; onDone: () => void }) {
+  const { update } = useSettings();
   const [key, setKey] = useState('');
   const [checking, setChecking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -31,25 +75,19 @@ export function Onboarding({ onDone }: Props) {
     try {
       await testApiKey(candidate);
       await saveApiKey(candidate);
+      await update({ provider: 'anthropic' });
       onDone();
     } catch (raw) {
-      const error = raw as ChatError;
-      setProblem(
-        typeof error?.message === 'string'
-          ? error.message
-          : 'I could not check that key just now.',
-      );
+      setProblem(chatErrorMessage(raw, 'I could not check that key just now.'));
     } finally {
       setChecking(false);
     }
-  }, [key, onDone]);
+  }, [key, onDone, update]);
 
   return (
     <div className="onboard">
-      <h1 className="onboard__title">Hi! I'm Bozo.</h1>
-      <p className="onboard__lede">
-        To think, I use Claude. Paste an Anthropic API key and I'll be ready.
-      </p>
+      <h1 className="onboard__title">Claude</h1>
+      <p className="onboard__lede">Paste an Anthropic API key and I'll be ready.</p>
 
       <form
         onSubmit={(event) => {
@@ -89,6 +127,9 @@ export function Onboarding({ onDone }: Props) {
           >
             Get a key
           </button>
+          <button type="button" className="btn btn--quiet" onClick={onBack}>
+            Back
+          </button>
         </div>
       </form>
 
@@ -96,6 +137,161 @@ export function Onboarding({ onDone }: Props) {
         Usage is billed to your own Anthropic account. The key is stored in Windows
         Credential Manager and never leaves this computer except to talk to
         api.anthropic.com.
+      </p>
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------- free */
+
+function FreeRoute({ onBack, onDone }: { onBack: () => void; onDone: () => void }) {
+  const { settings, update } = useSettings();
+  const [baseUrl, setBaseUrl] = useState(settings.endpointBaseUrl || DEFAULT_ENDPOINT);
+  const [models, setModels] = useState<string[] | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [advanced, setAdvanced] = useState(false);
+
+  const probe = useCallback(
+    async (url: string) => {
+      setChecking(true);
+      setProblem(null);
+      try {
+        const found = await listEndpointModels(url);
+        setModels(found);
+        if (found.length === 0) {
+          setProblem("That endpoint answered, but it has no models installed yet.");
+        }
+      } catch (raw) {
+        setModels(null);
+        setProblem(chatErrorMessage(raw, "I couldn't reach that endpoint."));
+      } finally {
+        setChecking(false);
+      }
+    },
+    [],
+  );
+
+  // Look for a local runner straight away: if Ollama is already installed,
+  // there is nothing for the user to do but pick a model.
+  useEffect(() => {
+    void probe(DEFAULT_ENDPOINT);
+  }, [probe]);
+
+  const choose = useCallback(
+    async (model: string) => {
+      await update({
+        provider: 'openai-compatible',
+        endpointBaseUrl: baseUrl,
+        endpointModel: model,
+      });
+      onDone();
+    },
+    [baseUrl, onDone, update],
+  );
+
+  return (
+    <div className="onboard">
+      <h1 className="onboard__title">Free</h1>
+
+      {checking && <p className="onboard__lede">Looking for a model…</p>}
+
+      {!checking && models && models.length > 0 && (
+        <>
+          <p className="onboard__lede">Found these on your computer. Which should I use?</p>
+          <ul className="models">
+            {models.map((model) => (
+              <li key={model}>
+                <button type="button" className="chip chip--wide" onClick={() => void choose(model)}>
+                  {model}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {!checking && (!models || models.length === 0) && (
+        <>
+          <p className="onboard__lede">
+            I couldn't find a model running here. Install Ollama, then run one — this
+            downloads a few gigabytes the first time.
+          </p>
+          <pre className="onboard__code">ollama run llama3.2</pre>
+          {problem && (
+            <p className="onboard__problem" role="alert">
+              {problem}
+            </p>
+          )}
+          <div className="onboard__row">
+            <button
+              type="button"
+              className="btn"
+              onClick={() => void openUrl(OLLAMA_URL).catch(() => {})}
+            >
+              Get Ollama
+            </button>
+            <button
+              type="button"
+              className="btn btn--quiet"
+              onClick={() => void probe(baseUrl)}
+              disabled={checking}
+            >
+              Check again
+            </button>
+          </div>
+        </>
+      )}
+
+      <button
+        type="button"
+        className="onboard__toggle"
+        onClick={() => setAdvanced((on) => !on)}
+        aria-expanded={advanced}
+      >
+        {advanced ? 'Hide other endpoints' : 'Use a different endpoint'}
+      </button>
+
+      {advanced && (
+        <>
+          <label className="onboard__label" htmlFor="base-url">
+            Endpoint
+          </label>
+          <input
+            id="base-url"
+            className="onboard__input"
+            type="text"
+            spellCheck={false}
+            value={baseUrl}
+            onChange={(event) => setBaseUrl(event.target.value)}
+          />
+          <p className="onboard__note">
+            Anything that speaks the OpenAI chat protocol works: LM Studio on
+            http://localhost:1234/v1, or a free cloud tier like Groq or OpenRouter. A
+            cloud one needs a key, which you can add in Settings.
+          </p>
+          <div className="onboard__row">
+            <button
+              type="button"
+              className="btn btn--quiet"
+              onClick={() => void probe(baseUrl)}
+              disabled={checking}
+            >
+              Check this endpoint
+            </button>
+          </div>
+        </>
+      )}
+
+      <div className="onboard__row">
+        <button type="button" className="btn btn--quiet" onClick={onBack}>
+          Back
+        </button>
+      </div>
+
+      <p className="onboard__note">
+        Nothing leaves this computer on a local model, and there is nothing to pay. I
+        won't be able to look things up on the web, so I'll say so rather than guess.
       </p>
     </div>
   );

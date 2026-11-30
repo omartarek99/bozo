@@ -329,6 +329,12 @@ body {
   overflow-y: auto;
 }
 
+/* Children are flex items, so without this they are shrunk to fit rather than
+   scrolled — which silently crushed the command block to a few pixels. */
+.onboard > * {
+  flex-shrink: 0;
+}
+
 .onboard__title {
   margin: 0;
   font-family: 'Press Start 2P', VT323, monospace;
@@ -375,6 +381,103 @@ body {
   color: var(--muted);
   font-size: 15px;
   line-height: 1.3;
+}
+
+/* Route picker: two options, each stating its own cost up front. */
+
+.choice {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: var(--screen-deep);
+  border: 2px solid var(--teal-dim);
+  border-bottom-width: 5px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.choice:hover,
+.choice:focus-visible {
+  border-color: var(--teal);
+  background: #16343f;
+}
+
+.choice:active {
+  border-bottom-width: 2px;
+  transform: translateY(3px);
+}
+
+.choice:focus-visible {
+  outline: 2px solid var(--phosphor);
+  outline-offset: 2px;
+}
+
+.choice__name {
+  display: block;
+  color: var(--teal);
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.choice__detail {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.models {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip--wide {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font-size: 16px;
+  padding: 4px 8px;
+}
+
+.onboard__code {
+  margin: 0;
+  padding: 6px 8px;
+  background: var(--screen-deep);
+  border: 2px solid var(--teal-dim);
+  color: var(--phosphor);
+  font: inherit;
+  overflow-x: auto;
+}
+
+.onboard__toggle {
+  align-self: flex-start;
+  font: inherit;
+  font-size: 15px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-bottom: 1px dotted var(--muted);
+  padding: 0;
+  cursor: pointer;
+}
+
+.onboard__toggle:hover,
+.onboard__toggle:focus-visible {
+  color: var(--teal);
+  border-bottom-color: var(--teal);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .choice:active {
+    transform: none;
+  }
 }
 
 /* --------------------------------------------------------- reduced motion */

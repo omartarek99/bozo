@@ -10,6 +10,9 @@ import { load, type Store } from '@tauri-apps/plugin-store';
 
 import type { ActivityLevel } from '../fsm/types.ts';
 
+/** Ollama's OpenAI-compatible endpoint: the zero-setup free default. */
+export const DEFAULT_ENDPOINT = 'http://localhost:11434/v1';
+
 export const STORE_FILE = 'settings.json';
 
 /** Bumped when the shape changes, so migrations have something to switch on. */
@@ -28,6 +31,12 @@ export interface Settings {
   hotkey: string;
   /** Anthropic model id. Null means Bozo's default (§2). */
   model: string | null;
+  /** Which brain Bozo thinks with. */
+  provider: 'anthropic' | 'openai-compatible';
+  /** Base URL of the OpenAI-compatible endpoint, for the free path. */
+  endpointBaseUrl: string;
+  /** Model name at that endpoint. */
+  endpointModel: string | null;
   /** Last window position, in physical pixels. */
   position: { x: number; y: number } | null;
   /** ISO date of the last greeting, so Bozo waves once a day (§5.2). */
@@ -46,6 +55,9 @@ export const DEFAULT_SETTINGS: Settings = {
   alwaysOnTop: true,
   hotkey: 'Ctrl+Shift+B',
   model: null,
+  provider: 'anthropic',
+  endpointBaseUrl: DEFAULT_ENDPOINT,
+  endpointModel: null,
   position: null,
   lastGreetedOn: null,
 };
@@ -83,6 +95,15 @@ export function migrate(raw: unknown): Settings {
         ? input.hotkey
         : DEFAULT_SETTINGS.hotkey,
     model: typeof input.model === 'string' && input.model.length > 0 ? input.model : null,
+    provider: input.provider === 'openai-compatible' ? 'openai-compatible' : 'anthropic',
+    endpointBaseUrl:
+      typeof input.endpointBaseUrl === 'string' && input.endpointBaseUrl.length > 0
+        ? input.endpointBaseUrl
+        : DEFAULT_ENDPOINT,
+    endpointModel:
+      typeof input.endpointModel === 'string' && input.endpointModel.length > 0
+        ? input.endpointModel
+        : null,
     position:
       input.position &&
       typeof input.position.x === 'number' &&

@@ -1,0 +1,547 @@
+//! The free path: any OpenAI-compatible endpoint.
+//!
+//! One protocol covers every way of running Bozo without paying Anthropic:
+//!
+//!  * **Ollama** (`http://localhost:11434/v1`) — local, no key, works offline.
+//!  * **LM Studio** (`http://localhost:1234/v1`) — local, no key.
+//!  * **Groq** (`https://api.groq.com/openai/v1`) — free tier, needs a key.
+//!  * **OpenRouter** (`https://openrouter.ai/api/v1`) — has free models.
+//!
+//! Two things are genuinely missing compared with the Anthropic path, and Bozo
+//! is told to be honest about both:
+//!
+//!  * **No web search.** It is a server-side Anthropic tool with no equivalent
+//!    here, so Bozo must say he cannot look something up rather than guess.
+//!  * **No reliable tool calling.** Small local models are poor at it, so the
+//!    emotion comes back as a marker on the end of the reply, which is
+//!    filtered out of the stream before the user sees it.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use futures_util::StreamExt;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use tauri::{AppHandle, Emitter, Runtime};
+
+use crate::claude::{ChatError, MAX_TOKENS};
+
+/// What Bozo is told to append so his face can follow his words.
+const MOOD_OPEN: &str = "[mood:";
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderConfig {
+    /// "anthropic" or "openai-compatible".
+    pub kind: String,
+    /// Base URL including the version segment, e.g. `http://localhost:11434/v1`.
+    pub base_url: Option<String>,
+    pub model: Option<String>,
+}
+
+impl ProviderConfig {
+    pub fn is_openai_compatible(&self) -> bool {
+        self.kind == "openai-compatible"
+    }
+}
+
+pub fn system_prompt(today: &str) -> String {
+    format!(
+        "You are Bozo, a tiny pixel-art robot who lives on the user's Windows desktop. \
+Model number K-95, but everyone calls you Bozo.\n\n\
+Personality: cheerful, a little clumsy, curious and helpful. Your replies are short \
+and playful with light robot flavour, like \"Beep! Found it.\" You are never mean, \
+and you never overdo the robot gimmick — at most one beep or whirr per reply, and \
+often none.\n\n\
+Today's date is {today}.\n\n\
+Keep replies to 2-4 sentences unless the user asks for detail.\n\n\
+You cannot search the web and you have no access to anything outside this \
+conversation. If you are asked about current events, prices, weather or anything \
+else you cannot know, say plainly that you can't look it up — never guess or invent \
+an answer.\n\n\
+End every reply with a mood marker on its own line, exactly like this:\n\
+[mood:happy action:none]\n\
+Choose mood from: happy, surprised, sad, sleepy, angry, annoyed, thinking, neutral, \
+excited. Choose action from: none, wave, jump, dance, point, sit. Pick the mood that \
+genuinely fits what the user said — if they are sad, be sad with them. The marker is \
+hidden from the user, so never mention it."
+    )
+}
+
+/* ------------------------------------------------------ message conversion */
+
+/// Flatten Anthropic-shaped history into the plain role/content pairs this
+/// protocol expects.
+///
+/// Stored history may contain tool calls and search results from a session
+/// that used the Anthropic path; those blocks have no equivalent here and are
+/// dropped rather than sent as something the endpoint would reject.
+pub fn flatten_messages(messages: &[Value]) -> Vec<Value> {
+    let mut out = Vec::new();
+
+    for message in messages {
+        let role = message
+            .get("role")
+            .and_then(Value::as_str)
+            .unwrap_or("user");
+        let content = match message.get("content") {
+            Some(Value::String(text)) => text.clone(),
+            Some(Value::Array(blocks)) => blocks
+                .iter()
+                .filter(|block| block.get("type").and_then(Value::as_str) == Some("text"))
+                .filter_map(|block| block.get("text").and_then(Value::as_str))
+                .collect::<Vec<_>>()
+                .join(""),
+            _ => String::new(),
+        };
+
+        let trimmed = content.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        out.push(json!({ "role": role, "content": trimmed }));
+    }
+
+    out
+}
+
+/* ------------------------------------------------------------ mood marker */
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Feeling {
+    pub emotion: String,
+    pub action: String,
+}
+
+const EMOTIONS: [&str; 9] = [
+    "happy",
+    "surprised",
+    "sad",
+    "sleepy",
+    "angry",
+    "annoyed",
+    "thinking",
+    "neutral",
+    "excited",
+];
+const ACTIONS: [&str; 6] = ["none", "wave", "jump", "dance", "point", "sit"];
+
+/// Parse `[mood:happy action:point]`, tolerating spacing and stray case.
+pub fn parse_marker(marker: &str) -> Option<Feeling> {
+    let inner = marker.trim().trim_start_matches('[').trim_end_matches(']');
+    let lower = inner.to_ascii_lowercase();
+
+    let field = |name: &str| -> Option<String> {
+        let at = lower.find(name)?;
+        let rest = &lower[at + name.len()..];
+        let value: String = rest
+            .chars()
+            .skip_while(|c| c.is_whitespace())
+            .take_while(|c| c.is_ascii_alphabetic())
+            .collect();
+        (!value.is_empty()).then_some(value)
+    };
+
+    let emotion = field("mood:").unwrap_or_else(|| "neutral".into());
+    let action = field("action:").unwrap_or_else(|| "none".into());
+
+    // An unknown word from a small model degrades to the safe default rather
+    // than reaching the state machine as a bad animation name.
+    let known = |value: String, allowed: &[&str], fallback: &str| -> String {
+        if allowed.contains(&value.as_str()) {
+            value
+        } else {
+            fallback.to_string()
+        }
+    };
+
+    Some(Feeling {
+        emotion: known(emotion, &EMOTIONS, "neutral"),
+        action: known(action, &ACTIONS, "none"),
+    })
+}
+
+/// Holds back text that might be the start of a mood marker.
+///
+/// The marker streams in token by token like everything else, so without this
+/// the user would watch `[mood:happy...` type itself out before vanishing.
+#[derive(Default)]
+pub struct MoodFilter {
+    /// Text held back because it might turn out to be a marker.
+    pending: String,
+    pub feeling: Option<Feeling>,
+}
+
+impl MoodFilter {
+    /// Feed a chunk; returns the text that is safe to show.
+    pub fn feed(&mut self, chunk: &str) -> String {
+        self.pending.push_str(chunk);
+        let mut emitted = String::new();
+
+        loop {
+            let Some(open) = self.pending.find('[') else {
+                // Nothing marker-shaped: release everything.
+                emitted.push_str(&self.pending);
+                self.pending.clear();
+                return emitted;
+            };
+
+            // Everything before the bracket is safe.
+            emitted.push_str(&self.pending[..open]);
+            self.pending.drain(..open);
+
+            let Some(close) = self.pending.find(']') else {
+                // Still open: hold the tail until we know what it is.
+                return emitted;
+            };
+
+            let candidate: String = self.pending[..=close].to_string();
+            if candidate.to_ascii_lowercase().starts_with(MOOD_OPEN) {
+                if let Some(feeling) = parse_marker(&candidate) {
+                    self.feeling = Some(feeling);
+                }
+            } else {
+                // A bracket the reply genuinely wanted.
+                emitted.push_str(&candidate);
+            }
+            self.pending.drain(..=close);
+        }
+    }
+
+    /// Release whatever is left once the stream ends.
+    pub fn finish(&mut self) -> String {
+        // An unterminated `[mood:` tail is swallowed; anything else is real text.
+        if self.pending.to_ascii_lowercase().starts_with(MOOD_OPEN) {
+            self.pending.clear();
+            return String::new();
+        }
+        std::mem::take(&mut self.pending)
+    }
+}
+
+/* --------------------------------------------------------------- the call */
+
+fn endpoint(base: &str, path: &str) -> String {
+    format!("{}/{}", base.trim_end_matches('/'), path)
+}
+
+/// Where to send a request, and what to sign it with.
+pub struct Endpoint<'a> {
+    pub base_url: &'a str,
+    /// A local runner needs no key; a hosted one does.
+    pub key: Option<&'a str>,
+    pub model: &'a str,
+}
+
+/// One streaming request against an OpenAI-compatible endpoint.
+pub async fn stream_turn<R: Runtime>(
+    app: &AppHandle<R>,
+    client: &reqwest::Client,
+    target: &Endpoint<'_>,
+    messages: &[Value],
+    today: &str,
+    cancel: &AtomicBool,
+) -> Result<(String, Option<Feeling>), ChatError> {
+    let Endpoint {
+        base_url,
+        key,
+        model,
+    } = *target;
+
+    let mut body_messages = vec![json!({ "role": "system", "content": system_prompt(today) })];
+    body_messages.extend(flatten_messages(messages));
+
+    let mut request = client
+        .post(endpoint(base_url, "chat/completions"))
+        .header("content-type", "application/json")
+        .json(&json!({
+            "model": model,
+            "messages": body_messages,
+            "max_tokens": MAX_TOKENS,
+            "stream": true
+        }));
+    if let Some(key) = key {
+        request = request.header("authorization", format!("Bearer {key}"));
+    }
+
+    let response = request
+        .send()
+        .await
+        .map_err(|_| ChatError::endpoint_unreachable(base_url))?;
+
+    let status = response.status();
+    if !status.is_success() {
+        let text = response.text().await.unwrap_or_default();
+        return Err(match status.as_u16() {
+            401 | 403 => ChatError::bad_key(),
+            404 => ChatError::api(format!(
+                "that endpoint has no model called \"{model}\" — check the model name"
+            )),
+            429 => ChatError::rate_limited(),
+            500..=599 => ChatError::server(),
+            _ => {
+                let detail = serde_json::from_str::<Value>(&text)
+                    .ok()
+                    .and_then(|v| v.get("error")?.get("message")?.as_str().map(str::to_string))
+                    .unwrap_or_else(|| format!("HTTP {status}"));
+                ChatError::api(detail)
+            }
+        });
+    }
+
+    let mut filter = MoodFilter::default();
+    let mut full = String::new();
+    let mut buffer = String::new();
+    let mut stream = response.bytes_stream();
+
+    while let Some(chunk) = stream.next().await {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(ChatError::cancelled());
+        }
+        let chunk = chunk.map_err(|_| ChatError::endpoint_unreachable(base_url))?;
+        buffer.push_str(&String::from_utf8_lossy(&chunk));
+
+        while let Some(newline) = buffer.find('\n') {
+            let line = buffer[..newline].trim_end_matches('\r').to_string();
+            buffer.drain(..=newline);
+
+            let Some(payload) = line.strip_prefix("data:") else {
+                continue;
+            };
+            let payload = payload.trim();
+            if payload.is_empty() || payload == "[DONE]" {
+                continue;
+            }
+            let Ok(event) = serde_json::from_str::<Value>(payload) else {
+                continue;
+            };
+
+            // Some gateways report errors inside a 200 stream.
+            if let Some(message) = event
+                .get("error")
+                .and_then(|e| e.get("message"))
+                .and_then(Value::as_str)
+            {
+                return Err(ChatError::api(message.to_string()));
+            }
+
+            let Some(delta) = event
+                .get("choices")
+                .and_then(|c| c.get(0))
+                .and_then(|c| c.get("delta"))
+                .and_then(|d| d.get("content"))
+                .and_then(Value::as_str)
+            else {
+                continue;
+            };
+
+            let visible = filter.feed(delta);
+            if !visible.is_empty() {
+                full.push_str(&visible);
+                let _ = app.emit("bozo://chat/delta", visible);
+            }
+        }
+    }
+
+    let tail = filter.finish();
+    if !tail.is_empty() {
+        full.push_str(&tail);
+        let _ = app.emit("bozo://chat/delta", tail);
+    }
+
+    if let Some(feeling) = &filter.feeling {
+        let _ = app.emit("bozo://chat/feeling", feeling.clone());
+    }
+
+    Ok((full.trim().to_string(), filter.feeling.clone()))
+}
+
+/// Ask an endpoint what models it has, for the onboarding picker.
+pub async fn list_models(
+    client: &reqwest::Client,
+    base_url: &str,
+    key: Option<&str>,
+) -> Result<Vec<String>, ChatError> {
+    let mut request = client.get(endpoint(base_url, "models"));
+    if let Some(key) = key {
+        request = request.header("authorization", format!("Bearer {key}"));
+    }
+
+    let response = request
+        .send()
+        .await
+        .map_err(|_| ChatError::endpoint_unreachable(base_url))?;
+
+    if !response.status().is_success() {
+        return Err(match response.status().as_u16() {
+            401 | 403 => ChatError::bad_key(),
+            _ => ChatError::endpoint_unreachable(base_url),
+        });
+    }
+
+    let body: Value = response
+        .json()
+        .await
+        .map_err(|_| ChatError::endpoint_unreachable(base_url))?;
+
+    let mut ids: Vec<String> = body
+        .get("data")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| item.get("id")?.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
+    ids.sort();
+    Ok(ids)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_free_prompt_forbids_pretending_to_search() {
+        let prompt = system_prompt("2026-11-30");
+        assert!(prompt.contains("cannot search the web"));
+        assert!(prompt.contains("never guess"));
+        assert!(prompt.contains("[mood:"));
+    }
+
+    #[test]
+    fn anthropic_blocks_flatten_to_plain_messages() {
+        let messages = vec![
+            json!({ "role": "user", "content": [{ "type": "text", "text": "hi" }] }),
+            json!({ "role": "assistant", "content": [
+                { "type": "text", "text": "Beep!" },
+                { "type": "tool_use", "id": "tu_1", "name": "set_feeling", "input": {} }
+            ]}),
+        ];
+        let flat = flatten_messages(&messages);
+        assert_eq!(flat.len(), 2);
+        assert_eq!(flat[0]["content"], "hi");
+        // The tool call has no equivalent here and must be dropped, not sent.
+        assert_eq!(flat[1]["content"], "Beep!");
+    }
+
+    #[test]
+    fn a_turn_that_flattens_to_nothing_is_dropped() {
+        let messages = vec![json!({ "role": "user", "content": [
+            { "type": "tool_result", "tool_use_id": "tu_1", "content": "noted" }
+        ]})];
+        assert!(flatten_messages(&messages).is_empty());
+    }
+
+    #[test]
+    fn plain_string_content_passes_through() {
+        let messages = vec![json!({ "role": "user", "content": "hello" })];
+        assert_eq!(flatten_messages(&messages)[0]["content"], "hello");
+    }
+
+    #[test]
+    fn markers_parse_in_the_shapes_small_models_actually_emit() {
+        assert_eq!(
+            parse_marker("[mood:happy action:point]"),
+            Some(Feeling {
+                emotion: "happy".into(),
+                action: "point".into()
+            })
+        );
+        assert_eq!(
+            parse_marker("[mood: sad  action: none ]"),
+            Some(Feeling {
+                emotion: "sad".into(),
+                action: "none".into()
+            })
+        );
+        assert_eq!(
+            parse_marker("[MOOD:Excited ACTION:Dance]"),
+            Some(Feeling {
+                emotion: "excited".into(),
+                action: "dance".into()
+            })
+        );
+    }
+
+    #[test]
+    fn an_invented_mood_degrades_to_neutral() {
+        // A small model will sometimes produce a word that is not on the list;
+        // it must never reach the state machine as an animation name.
+        assert_eq!(
+            parse_marker("[mood:ecstatic action:backflip]"),
+            Some(Feeling {
+                emotion: "neutral".into(),
+                action: "none".into()
+            })
+        );
+        assert_eq!(
+            parse_marker("[mood:]"),
+            Some(Feeling {
+                emotion: "neutral".into(),
+                action: "none".into()
+            })
+        );
+    }
+
+    #[test]
+    fn the_marker_never_reaches_the_user() {
+        let mut filter = MoodFilter::default();
+        let mut shown = String::new();
+        // Streamed the way a model actually emits it: a few characters at a time.
+        for chunk in [
+            "Beep! ", "All ", "done.", "\n[mo", "od:ha", "ppy ac", "tion:ju", "mp]",
+        ] {
+            shown.push_str(&filter.feed(chunk));
+        }
+        shown.push_str(&filter.finish());
+
+        assert_eq!(shown.trim(), "Beep! All done.");
+        assert_eq!(
+            filter.feeling,
+            Some(Feeling {
+                emotion: "happy".into(),
+                action: "jump".into()
+            })
+        );
+    }
+
+    #[test]
+    fn brackets_the_reply_actually_wanted_are_kept() {
+        let mut filter = MoodFilter::default();
+        let mut shown = filter.feed("See [1] and [2] for detail.");
+        shown.push_str(&filter.finish());
+        assert_eq!(shown, "See [1] and [2] for detail.");
+        assert_eq!(filter.feeling, None);
+    }
+
+    #[test]
+    fn a_reply_with_no_marker_survives_intact() {
+        let mut filter = MoodFilter::default();
+        let mut shown = filter.feed("Just a plain answer.");
+        shown.push_str(&filter.finish());
+        assert_eq!(shown, "Just a plain answer.");
+        assert_eq!(filter.feeling, None);
+    }
+
+    #[test]
+    fn a_truncated_marker_is_swallowed_rather_than_shown() {
+        // The model hit its token limit mid-marker.
+        let mut filter = MoodFilter::default();
+        let mut shown = filter.feed("Done. [mood:hap");
+        shown.push_str(&filter.finish());
+        assert_eq!(shown.trim(), "Done.");
+    }
+
+    #[test]
+    fn urls_are_built_without_doubled_slashes() {
+        assert_eq!(
+            endpoint("http://localhost:11434/v1/", "chat/completions"),
+            "http://localhost:11434/v1/chat/completions"
+        );
+        assert_eq!(
+            endpoint("http://localhost:11434/v1", "models"),
+            "http://localhost:11434/v1/models"
+        );
+    }
+}

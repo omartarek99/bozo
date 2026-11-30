@@ -23,7 +23,8 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
-use crate::secrets;
+use crate::openai::{self, ProviderConfig};
+use crate::secrets::{self, Slot};
 
 pub const API_URL: &str = "https://api.anthropic.com/v1/messages";
 /// Checked against the live docs; see the module note.
@@ -57,53 +58,69 @@ pub struct ChatError {
 }
 
 impl ChatError {
-    fn no_key() -> Self {
+    pub fn no_key() -> Self {
         Self {
             kind: "no_key",
             message: "I need a Claude API key before I can think. Beep!".into(),
             retryable: false,
         }
     }
-    fn bad_key() -> Self {
+    pub fn bad_key() -> Self {
         Self {
             kind: "bad_key",
             message: "That key didn't work. Could you check it?".into(),
             retryable: false,
         }
     }
-    fn offline() -> Self {
+    pub fn offline() -> Self {
         Self {
             kind: "offline",
             message: "My antenna can't reach the internet.".into(),
             retryable: true,
         }
     }
-    fn rate_limited() -> Self {
+    pub fn rate_limited() -> Self {
         Self {
             kind: "rate_limited",
             message: "Too many questions at once! Give me a moment.".into(),
             retryable: true,
         }
     }
-    fn server() -> Self {
+    pub fn server() -> Self {
         Self {
             kind: "server_error",
             message: "Anthropic's end is having a wobble. Try again in a bit?".into(),
             retryable: true,
         }
     }
-    fn cancelled() -> Self {
+    pub fn cancelled() -> Self {
         Self {
             kind: "cancelled",
             message: "Okay, stopping.".into(),
             retryable: false,
         }
     }
-    fn api(message: String) -> Self {
+    pub fn api(message: String) -> Self {
         Self {
             kind: "api_error",
             message,
             retryable: false,
+        }
+    }
+
+    /// The free path's version of "offline": a local runner that is not
+    /// running is the overwhelmingly likely cause, so say so rather than
+    /// blaming the internet.
+    pub fn endpoint_unreachable(base_url: &str) -> Self {
+        let local = base_url.contains("localhost") || base_url.contains("127.0.0.1");
+        Self {
+            kind: if local { "no_endpoint" } else { "offline" },
+            message: if local {
+                "I can't reach the model on this computer. Is Ollama running?".into()
+            } else {
+                "My antenna can't reach that endpoint.".into()
+            },
+            retryable: true,
         }
     }
 }
@@ -527,14 +544,30 @@ pub async fn send_message<R: Runtime>(
     messages: Vec<Value>,
     model: Option<String>,
     today: String,
+    provider: Option<ProviderConfig>,
 ) -> Result<(), String> {
+    // The free path speaks a different protocol; everything after this point
+    // is the Anthropic one.
+    if provider
+        .as_ref()
+        .is_some_and(ProviderConfig::is_openai_compatible)
+    {
+        return send_via_endpoint(
+            app,
+            messages,
+            today,
+            provider.unwrap_or_else(default_provider),
+        )
+        .await;
+    }
+
     let (client, cancel) = {
         let state = app.state::<ChatState>();
         (state.client(), state.cancel.clone())
     };
     cancel.store(false, Ordering::Relaxed);
 
-    let key = match secrets::load() {
+    let key = match secrets::load(Slot::Anthropic) {
         Ok(key) => key,
         Err(_) => {
             let _ = app.emit("bozo://chat/error", ChatError::no_key());
@@ -603,26 +636,110 @@ pub fn cancel_message<R: Runtime>(app: AppHandle<R>) {
     state.cancel.store(true, Ordering::Relaxed);
 }
 
+/* --------------------------------------------------------- the free path */
+
+pub fn default_provider() -> ProviderConfig {
+    ProviderConfig {
+        kind: "openai-compatible".into(),
+        base_url: Some(DEFAULT_ENDPOINT.into()),
+        model: None,
+    }
+}
+
+/// Ollama's OpenAI-compatible endpoint, the zero-setup free default.
+pub const DEFAULT_ENDPOINT: &str = "http://localhost:11434/v1";
+
+async fn send_via_endpoint<R: Runtime>(
+    app: AppHandle<R>,
+    messages: Vec<Value>,
+    today: String,
+    provider: ProviderConfig,
+) -> Result<(), String> {
+    let (client, cancel) = {
+        let state = app.state::<ChatState>();
+        (state.client(), state.cancel.clone())
+    };
+    cancel.store(false, Ordering::Relaxed);
+
+    let base_url = provider
+        .base_url
+        .clone()
+        .unwrap_or_else(|| DEFAULT_ENDPOINT.to_string());
+
+    let Some(model) = provider.model.clone().filter(|m| !m.is_empty()) else {
+        let _ = app.emit(
+            "bozo://chat/error",
+            ChatError::api("I don't know which model to think with yet.".into()),
+        );
+        return Ok(());
+    };
+
+    // A local runner needs no key; a free cloud tier does.
+    let key = secrets::load(Slot::OpenAiCompatible).ok();
+
+    let _ = app.emit("bozo://chat/start", ());
+
+    let target = openai::Endpoint {
+        base_url: &base_url,
+        key: key.as_deref(),
+        model: &model,
+    };
+
+    match openai::stream_turn(&app, &client, &target, &messages, &today, &cancel).await {
+        Ok((text, _feeling)) => {
+            // Stored as a plain text block, so the history still replays if the
+            // user later switches back to the Anthropic path.
+            let _ = app.emit(
+                "bozo://chat/done",
+                ChatDone {
+                    blocks: vec![json!({ "type": "text", "text": text })],
+                    stop_reason: Some("end_turn".into()),
+                    tool_use_id: None,
+                },
+            );
+        }
+        Err(error) => {
+            let _ = app.emit("bozo://chat/error", error);
+        }
+    }
+    Ok(())
+}
+
+/// What models an endpoint offers, for the onboarding picker.
+#[tauri::command]
+pub async fn list_endpoint_models<R: Runtime>(
+    app: AppHandle<R>,
+    base_url: Option<String>,
+) -> Result<Vec<String>, ChatError> {
+    let client = {
+        let state = app.state::<ChatState>();
+        state.client()
+    };
+    let base_url = base_url.unwrap_or_else(|| DEFAULT_ENDPOINT.to_string());
+    let key = secrets::load(Slot::OpenAiCompatible).ok();
+    openai::list_models(&client, &base_url, key.as_deref()).await
+}
+
 /* ------------------------------------------------------------ key commands */
 
 #[tauri::command]
-pub fn has_api_key() -> bool {
-    secrets::exists()
+pub fn has_api_key(slot: Option<Slot>) -> bool {
+    secrets::exists(slot.unwrap_or(Slot::Anthropic))
 }
 
 #[tauri::command]
-pub fn api_key_hint() -> Option<String> {
-    secrets::hint()
+pub fn api_key_hint(slot: Option<Slot>) -> Option<String> {
+    secrets::hint(slot.unwrap_or(Slot::Anthropic))
 }
 
 #[tauri::command]
-pub fn save_api_key(key: String) -> Result<(), String> {
-    secrets::store(&key).map_err(|e| e.to_string())
+pub fn save_api_key(key: String, slot: Option<Slot>) -> Result<(), String> {
+    secrets::store(slot.unwrap_or(Slot::Anthropic), &key).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-pub fn clear_api_key() -> Result<(), String> {
-    secrets::clear().map_err(|e| e.to_string())
+pub fn clear_api_key(slot: Option<Slot>) -> Result<(), String> {
+    secrets::clear(slot.unwrap_or(Slot::Anthropic)).map_err(|e| e.to_string())
 }
 
 /// Validate a key with a one-token call before storing it (§5.7).
@@ -642,7 +759,7 @@ pub async fn test_api_key<R: Runtime>(
     let key = match key {
         Some(key) if secrets::looks_like_key(&key) => key.trim().to_string(),
         Some(_) => return Err(ChatError::bad_key()),
-        None => secrets::load().map_err(|_| ChatError::no_key())?,
+        None => secrets::load(Slot::Anthropic).map_err(|_| ChatError::no_key())?,
     };
 
     let response = client

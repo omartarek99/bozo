@@ -5,11 +5,37 @@ built; anything not yet implemented is marked as such.
 
 **Short version:** Bozo has no servers. There is no account, no telemetry, and
 no analytics. The only thing that ever leaves your computer is the text of a
-conversation you started, and it goes to Anthropic, using your own API key.
+conversation you started — and if you run a local model, not even that.
 
 ---
 
-## What leaves your computer
+## Which brain you chose changes this page
+
+Bozo can think in two ways, and you pick one on first run.
+
+| | Where your messages go | Cost |
+|---|---|---|
+| **A local model** (Ollama, LM Studio) | **Nowhere.** They never leave the computer | Free |
+| **Claude** | `api.anthropic.com`, on your own key | Billed to you |
+| **A hosted endpoint you chose** (Groq, OpenRouter, your own gateway) | That provider, on your own key | Their terms |
+
+Settings always shows which one is active.
+
+### If you run a local model
+
+Nothing leaves your computer at all. Bozo talks to a program already running
+on your own machine — by default Ollama on `http://localhost:11434` — and that
+program does the thinking locally. No key, no account, no network request
+leaves the machine, and it works with the internet unplugged.
+
+The tradeoff is stated on the setup screen: Bozo **cannot search the web** this
+way, because web search is a service Anthropic runs. He is instructed to say he
+cannot look something up rather than guess at it.
+
+If you point Bozo at a *hosted* OpenAI-compatible endpoint instead, your
+messages go to whoever runs it, under their privacy terms, not this document's.
+
+## What leaves your computer on the Claude path
 
 **Only this:** when you send Bozo a message, the following goes to
 `api.anthropic.com` and nowhere else:
@@ -35,7 +61,8 @@ Security Policy blocks it from contacting any host at all.
 ## Your API key
 
 Stored in **Windows Credential Manager** under `xyz.bozo.desktop`, through the
-operating system's own credential API.
+operating system's own credential API. There are two slots — one for Anthropic,
+one for a hosted OpenAI-compatible endpoint — and a local model uses neither.
 
 - It is written and read only by Bozo's Rust process.
 - It is never sent to the part of Bozo that draws the window, so a bug in the

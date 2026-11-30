@@ -6,10 +6,10 @@
  * made of, the user's in teal.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
-import { closeChat, hasApiKey } from '../lib/chat.ts';
+import { closeChat, hasApiKey, type ProviderSelection } from '../lib/chat.ts';
 import type { Source } from '../lib/history.ts';
 import { useSettings } from '../stores/settings.ts';
 import { Onboarding } from './Onboarding.tsx';
@@ -45,11 +45,20 @@ function SourceChips({ sources }: { sources: Source[] }) {
 
 export default function ChatApp() {
   const { settings, loaded: settingsLoaded, init } = useSettings();
-  const [keyPresent, setKeyPresent] = useState<boolean | null>(null);
+  const [ready, setReady] = useState<boolean | null>(null);
   const [draft, setDraft] = useState('');
 
+  const provider: ProviderSelection = useMemo(
+    () => ({
+      kind: settings.provider,
+      baseUrl: settings.endpointBaseUrl,
+      model: settings.endpointModel,
+    }),
+    [settings.provider, settings.endpointBaseUrl, settings.endpointModel],
+  );
+
   const { messages, streaming, status, error, loaded, send, stop, clear, dismissError } =
-    useChat(settings.model ?? null);
+    useChat(settings.model ?? null, provider);
 
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -58,11 +67,18 @@ export default function ChatApp() {
     void init();
   }, [init]);
 
+  // What "ready" means depends on the route: Claude needs a key, a local
+  // model needs only a model name.
   useEffect(() => {
+    if (!settingsLoaded) return;
+    if (settings.provider === 'openai-compatible') {
+      setReady(Boolean(settings.endpointModel));
+      return;
+    }
     void hasApiKey()
-      .then(setKeyPresent)
-      .catch(() => setKeyPresent(false));
-  }, []);
+      .then(setReady)
+      .catch(() => setReady(false));
+  }, [settingsLoaded, settings.provider, settings.endpointModel]);
 
   // Esc closes the panel (§5.3).
   useEffect(() => {
@@ -83,8 +99,8 @@ export default function ChatApp() {
   }, [messages, streaming]);
 
   useEffect(() => {
-    if (keyPresent) inputRef.current?.focus();
-  }, [keyPresent]);
+    if (ready) inputRef.current?.focus();
+  }, [ready]);
 
   const submit = useCallback(() => {
     if (draft.trim().length === 0) return;
@@ -103,14 +119,14 @@ export default function ChatApp() {
     [submit],
   );
 
-  if (keyPresent === null || !settingsLoaded) {
+  if (ready === null || !settingsLoaded) {
     return <div className="panel panel--loading">Waking up…</div>;
   }
 
-  if (!keyPresent) {
+  if (!ready) {
     return (
       <div className="panel">
-        <Onboarding onDone={() => setKeyPresent(true)} />
+        <Onboarding onDone={() => setReady(true)} />
       </div>
     );
   }
