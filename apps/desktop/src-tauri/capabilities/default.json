@@ -20,6 +20,9 @@
     "sql:allow-close",
     "global-shortcut:default",
     "autostart:default",
+    "updater:default",
+    "process:allow-restart",
+    "process:default",
     "opener:allow-open-url"
   ]
 }

@@ -25,6 +25,7 @@ import { DEFAULT_ENDPOINT, useSettings } from '../stores/settings.ts';
 import { DEFAULT_PITCH, DEFAULT_RATE } from '../voice/speech.ts';
 import { useVoice } from '../voice/useVoice.ts';
 import { audioOutputName } from '../music/useMusic.ts';
+import { useUpdater } from '../updates/useUpdater.ts';
 
 const ACTIVITY: Array<{ value: ActivityLevel; label: string }> = [
   { value: 'calm', label: 'Calm' },
@@ -46,6 +47,8 @@ export default function SettingsApp() {
   const [endpointModels, setEndpointModels] = useState<string[] | null>(null);
   const [endpointProblem, setEndpointProblem] = useState<string | null>(null);
   const [outputDevice, setOutputDevice] = useState<string | null>(null);
+  const [autostart, setAutostart] = useState(false);
+  const updater = useUpdater();
 
   // This window speaks only to preview a voice; the pet window does the real
   // talking. Its toggle is forced on so Preview works while voice is off.
@@ -64,6 +67,10 @@ export default function SettingsApp() {
     void apiKeyHint().then(setKeyTail).catch(() => setKeyTail(null));
     void availableModels().then(setModels).catch(() => setModels([]));
     void audioOutputName().then(setOutputDevice).catch(() => setOutputDevice(null));
+    void import('@tauri-apps/plugin-autostart')
+      .then(({ isEnabled }) => isEnabled())
+      .then(setAutostart)
+      .catch(() => setAutostart(false));
   }, []);
 
   const probeEndpoint = useCallback(async () => {
@@ -79,6 +86,17 @@ export default function SettingsApp() {
   useEffect(() => {
     if (loaded && settings.provider === 'openai-compatible') void probeEndpoint();
   }, [loaded, settings.provider, probeEndpoint]);
+
+  const toggleAutostart = async (on: boolean) => {
+    try {
+      const { enable, disable } = await import('@tauri-apps/plugin-autostart');
+      await (on ? enable() : disable());
+      setAutostart(on);
+    } catch {
+      // Blocked by policy or not running under Tauri; leave the box as it was.
+      setAutostart(!on);
+    }
+  };
 
   if (!loaded) return <div className="settings settings--loading">Loading…</div>;
 
@@ -440,6 +458,61 @@ export default function SettingsApp() {
             ))}
           </select>
         </div>
+      </section>
+
+      {/* ------------------------------------------------- startup */}
+      <section className="group">
+        <h2 className="group__name">Startup &amp; updates</h2>
+
+        <div className="field field--inline">
+          <label className="field__label" htmlFor="autostart">
+            Start with Windows
+          </label>
+          <input
+            id="autostart"
+            type="checkbox"
+            checked={autostart}
+            onChange={(event) => void toggleAutostart(event.target.checked)}
+          />
+        </div>
+
+        <div className="field__row">
+          <button
+            type="button"
+            className="btn btn--quiet"
+            onClick={updater.check}
+            disabled={updater.stage === 'checking' || updater.stage === 'downloading'}
+          >
+            {updater.stage === 'checking' ? 'Checking…' : 'Check for updates'}
+          </button>
+
+          {updater.stage === 'available' && updater.update && (
+            <button type="button" className="btn" onClick={updater.install}>
+              Install {updater.update.version}
+            </button>
+          )}
+        </div>
+
+        {updater.stage === 'none' && <p className="note">Bozo is up to date.</p>}
+        {updater.stage === 'downloading' && (
+          <p className="note">
+            Downloading
+            {updater.progress !== null ? ` ${Math.round(updater.progress * 100)}%` : '…'}
+          </p>
+        )}
+        {updater.stage === 'ready' && <p className="note">Installed. Restarting…</p>}
+        {updater.stage === 'failed' && updater.problem && (
+          <p className="problem" role="alert">
+            {updater.problem}
+          </p>
+        )}
+        {updater.update?.notes && updater.stage === 'available' && (
+          <p className="note">{updater.update.notes}</p>
+        )}
+        <p className="note">
+          Updates are signed. Bozo refuses any that doesn't carry the right
+          signature, and never installs one without asking first.
+        </p>
       </section>
 
       <footer className="settings__foot">

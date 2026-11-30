@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A superseded run has nothing useful to say.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint, typecheck and test
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Version comes from the "packageManager" field in package.json, so CI
+      # and local development can never drift apart.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the sprite atlas
+        # Both apps consume it, and the FSM tests assert against it, so it has
+        # to exist before anything else runs.
+        run: node packages/sprites/tools/pack.ts
+
+      - name: Sprite data invariants
+        run: node --test packages/sprites/src/atlas.test.ts
+
+      - name: Typecheck
+        run: pnpm --filter @bozo/desktop exec tsc --noEmit
+
+      - name: Frontend tests
+        run: pnpm --filter @bozo/desktop test
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+
+      - name: Rust formatting
+        run: cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --check
+
+      - name: Clippy
+        run: cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets -- -D warnings
+
+      - name: Rust tests
+        # The ignored ones need a real audio device and the user's credential
+        # store; neither exists on a runner.
+        run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml

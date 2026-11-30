@@ -1,0 +1,75 @@
+name: Release
+
+# Tagging is the whole trigger: `git tag v1.0.0 && git push --tags`.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish the Windows installer
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Version comes from the "packageManager" field in package.json, so CI
+      # and local development can never drift apart.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the sprite atlas
+        run: node packages/sprites/tools/pack.ts
+
+      - name: Check the tag matches the app version
+        # A mismatch here produces an installer whose updater will never
+        # offer itself, which is a miserable thing to discover after release.
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}" -replace '^v', ''
+          $conf = Get-Content apps/desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          if ($tag -ne $conf.version) {
+            Write-Error "Tag $tag does not match tauri.conf.json version $($conf.version)"
+            exit 1
+          }
+          Write-Host "Releasing version $tag"
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Signs the update artifacts. Without these the build still produces
+          # an installer, but `latest.json` carries no signature and running
+          # copies of Bozo will refuse the update.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: apps/desktop
+          tagName: ${{ github.ref_name }}
+          releaseName: 'Bozo ${{ github.ref_name }}'
+          releaseBody: |
+            Download `Bozo_${{ github.ref_name }}_x64-setup.exe` below.
+
+            Windows will warn that the publisher is unknown, because the
+            installer is not code-signed yet. Choose **More info → Run anyway**.
+          releaseDraft: true
+          prerelease: false
+          # Produces latest.json alongside the installer, which is what the
+          # updater endpoint in tauri.conf.json points at.
+          includeUpdaterJson: true

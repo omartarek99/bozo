@@ -1,0 +1,145 @@
+# Releasing Bozo
+
+Tagging is the whole process. `.github/workflows/release.yml` builds the
+installer on a Windows runner, signs the update artifacts and opens a draft
+release.
+
+---
+
+## One-time setup
+
+### 1. Point Bozo at your repository
+
+The repository is a placeholder until you set it. Replace `BOZO_OWNER/bozo` in:
+
+- `apps/desktop/src-tauri/tauri.conf.json` → `plugins.updater.endpoints`
+
+That URL is where running copies of Bozo look for updates. The workflow itself
+needs no change — it uses `${{ github.repository }}` automatically.
+
+### 2. Add the signing secrets
+
+The updater only installs releases signed with your private key. Without these
+secrets the build still succeeds, but `latest.json` carries no signature and
+every installed copy will **refuse** the update.
+
+The keypair already exists, generated outside the repository:
+
+| | |
+|---|---|
+| Private key | `C:\Users\user\.bozo-keys\bozo-updater.key` |
+| Public key | `C:\Users\user\.bozo-keys\bozo-updater.key.pub` |
+| Public key in config | already pasted into `tauri.conf.json` |
+
+In **Settings → Secrets and variables → Actions → New repository secret**, add:
+
+| Secret | Value |
+|---|---|
+| `TAURI_SIGNING_PRIVATE_KEY` | the entire contents of `bozo-updater.key` |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | empty (the key was generated without one) |
+
+```powershell
+Get-Content C:\Users\user\.bozo-keys\bozo-updater.key | Set-Clipboard
+```
+
+**Back up that private key somewhere safe.** Lose it and you cannot ship
+another update to anyone who already installed Bozo — they would have to
+uninstall and reinstall by hand. It is deliberately outside the repository so
+it can never be committed.
+
+To generate a fresh pair instead:
+
+```powershell
+cd apps\desktop; corepack pnpm exec tauri signer generate -w $HOME\.bozo-keys\bozo-updater.key --password "" --ci
+```
+
+Then copy the new `.pub` contents into `plugins.updater.pubkey`.
+
+---
+
+## Shipping a version
+
+### 1. Set the version
+
+It lives in `apps/desktop/src-tauri/tauri.conf.json`. The workflow **fails the
+build** if the tag and that version disagree — a mismatch would produce an
+installer whose updater never offers itself, which is a miserable thing to
+discover after release.
+
+```powershell
+cd C:\Users\user\Downloads\bozo; node -e "const f='apps/desktop/src-tauri/tauri.conf.json',j=require('fs');const c=JSON.parse(j.readFileSync(f,'utf8'));c.version='1.0.0';j.writeFileSync(f,JSON.stringify(c,null,2)+'\n')"
+```
+
+### 2. Commit, tag and push
+
+```powershell
+git add -A; git commit -m "Release v1.0.0"
+```
+
+```powershell
+git tag v1.0.0
+```
+
+```powershell
+git push origin main --tags
+```
+
+### 3. Publish the draft
+
+The workflow opens the release as a **draft** so you can read it before anyone
+gets it. On the repository's Releases page, check that both of these are
+attached, then press **Publish release**:
+
+- `Bozo_1.0.0_x64-setup.exe`
+- `latest.json`
+
+Publishing is what makes the updater offer it. Until then, nothing changes for
+anyone.
+
+---
+
+## Checking it worked
+
+1. Install the `.exe` on a machine that has never run Bozo. It should install
+   **without an admin prompt** — the bundle is per-user.
+2. Bozo appears at the bottom-right, standing on the taskbar, and waves.
+3. Release a higher version, then open **Settings → Startup & updates → Check
+   for updates** on the older install. It should offer the new version, and
+   refuse to install anything whose signature does not verify.
+
+---
+
+## Building locally
+
+Produces the same installer as CI, in
+`apps/desktop/src-tauri/target/release/bundle/nsis/`.
+
+```powershell
+cd C:\Users\user\Downloads\bozo\apps\desktop; corepack pnpm exec tauri build
+```
+
+To produce signed update artifacts as well:
+
+```powershell
+$env:TAURI_SIGNING_PRIVATE_KEY = "$HOME\.bozo-keys\bozo-updater.key"; $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = ""; corepack pnpm exec tauri build
+```
+
+---
+
+## Code signing
+
+Bozo is **not** code-signed, so Windows SmartScreen shows "Windows protected
+your PC" on first run. Users choose **More info → Run anyway**. The website FAQ
+explains this.
+
+To fix it properly you need an OV or EV certificate from a CA (roughly
+$200–600/year). Once you have one, add these secrets and Tauri signs the
+installer automatically — no workflow change needed:
+
+| Secret | Value |
+|---|---|
+| `WINDOWS_CERTIFICATE` | the `.pfx`, base64-encoded |
+| `WINDOWS_CERTIFICATE_PASSWORD` | its password |
+
+An EV certificate clears SmartScreen immediately; an OV one builds reputation
+over time and downloads.

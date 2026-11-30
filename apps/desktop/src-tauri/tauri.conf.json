@@ -47,9 +47,20 @@
       }
     }
   },
+  "plugins": {
+    "updater": {
+      "active": true,
+      "dialog": false,
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBGRkU5NzgxNUM3OTE0NzUKUldSMUZIbGNnWmYrRDlxM0E2cldSM3RSSGhyQVM5dm44dUNvZVhBdmRrdDVVaE9tZWdNUDNNTHEK",
+      "endpoints": [
+        "https://github.com/BOZO_OWNER/bozo/releases/latest/download/latest.json"
+      ]
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -59,10 +70,18 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "installerIcon": "icons/icon.ico"
+        "installerIcon": "icons/icon.ico",
+        "displayLanguageSelector": false,
+        "languages": ["English"]
+      },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
       }
     },
+    "publisher": "Bozo",
+    "category": "Utility",
     "shortDescription": "A tiny robot buddy for your desktop",
-    "longDescription": "Bozo is a tiny pixel-art robot that lives on your desktop. He idles, chats with you through Claude, reads replies aloud and dances to your music."
+    "longDescription": "Bozo is a tiny pixel-art robot that lives on your desktop. He idles, chats with you through Claude or a model on your own computer, reads replies aloud and dances to your music."
   }
 }
