@@ -1,0 +1,22 @@
+{
+  "name": "bozo-k95",
+  "source": "reference/character-sheet.jpg",
+  "note": "15 colours sampled from the K-95 character sheet. Keys are the single characters used by the pixel-map sources in src/. '_' is transparent and is never listed here.",
+  "colors": {
+    "K": { "hex": "#0f1a22", "name": "outline", "use": "silhouette outline, darkest value" },
+    "S": { "hex": "#15323c", "name": "screen", "use": "face screen background" },
+    "d": { "hex": "#1d3a47", "name": "slate-shadow", "use": "underside of treads, limb shading" },
+    "D": { "hex": "#2c5566", "name": "slate", "use": "limbs, treads, neck" },
+    "u": { "hex": "#1f8277", "name": "teal-dark", "use": "bezel outline, teal shading" },
+    "t": { "hex": "#2fb3a3", "name": "teal-mid", "use": "shoulders, ear pieces, bezel shade" },
+    "T": { "hex": "#5ddbc8", "name": "teal", "use": "primary teal, bezel face" },
+    "G": { "hex": "#9bf5e4", "name": "glow", "use": "antenna tip core" },
+    "H": { "hex": "#d6fff8", "name": "glow-hot", "use": "antenna highlight, specular" },
+    "g": { "hex": "#93a8ad", "name": "grey", "use": "deep panel shade" },
+    "w": { "hex": "#c7d6d8", "name": "grey-light", "use": "panel shade" },
+    "W": { "hex": "#f3f8f8", "name": "white", "use": "shell and chest panels" },
+    "y": { "hex": "#d7a829", "name": "yellow-dark", "use": "chest light rim, feature shading" },
+    "Y": { "hex": "#f8d44d", "name": "yellow", "use": "eyes, mouth, chest light" },
+    "o": { "hex": "#8a5a2b", "name": "crate", "use": "prop: wooden crate" }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "bozo-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Bozo - a tiny pixel-art robot for your Windows desktop",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "sprites:build": "pnpm --filter @bozo/sprites build",
+    "sprites:preview": "pnpm --filter @bozo/sprites preview",
+    "sprites:test": "pnpm --filter @bozo/sprites test"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

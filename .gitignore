@@ -4,6 +4,10 @@ node_modules/
 
 # builds
 dist/
+# ...except the sprite atlas: both apps consume it and the spec's repo layout
+# lists it as a deliverable. The player's JS build stays generated.
+!packages/sprites/dist/
+packages/sprites/player/dist/
 dist-ssr/
 build/
 .astro/

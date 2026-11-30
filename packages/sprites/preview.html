@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bozo — Sprite Preview</title>
+    <style>
+      :root {
+        --bg: #0d1418;
+        --panel: #131f25;
+        --line: #1f3540;
+        --teal: #5ddbc8;
+        --teal-dim: #2fb3a3;
+        --yellow: #f8d44d;
+        --text: #cfe3e5;
+        --muted: #7d9aa0;
+        color-scheme: dark;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 24px 16px 64px;
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      .wrap { max-width: 1100px; margin: 0 auto; }
+      h1 { font-size: 20px; letter-spacing: 2px; margin: 0 0 4px; color: var(--teal); }
+      h2 {
+        font-size: 13px; letter-spacing: 2px; text-transform: uppercase;
+        color: var(--muted); margin: 40px 0 12px;
+        border-bottom: 1px solid var(--line); padding-bottom: 6px;
+      }
+      p.lede { color: var(--muted); margin: 0 0 8px; }
+      canvas { image-rendering: pixelated; display: block; }
+
+      .stage {
+        display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start;
+        background: var(--panel); border: 1px solid var(--line);
+        padding: 20px; margin-top: 16px;
+      }
+      .stage-canvas {
+        background:
+          repeating-conic-gradient(#1b2a31 0% 25%, #16242a 0% 50%) 50% / 16px 16px;
+        border: 1px solid var(--line); padding: 8px;
+      }
+      .controls { flex: 1; min-width: 280px; display: grid; gap: 14px; }
+      .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+      label { color: var(--muted); min-width: 92px; }
+
+      button {
+        font: inherit; color: var(--text); background: #1a2c34;
+        border: 1px solid var(--line); border-bottom-width: 3px;
+        padding: 5px 10px; cursor: pointer;
+      }
+      button:hover { background: #223a44; color: var(--teal); }
+      button:active { border-bottom-width: 1px; transform: translateY(2px); }
+      button[aria-pressed='true'] { background: var(--teal-dim); color: #06110f; border-color: var(--teal); }
+      button:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+
+      .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+      .grid {
+        display: grid; gap: 10px;
+        grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      }
+      .cell {
+        background: var(--panel); border: 1px solid var(--line);
+        padding: 8px; text-align: center;
+      }
+      .cell canvas { margin: 0 auto; }
+      .cell .name { color: var(--muted); font-size: 11px; margin-top: 6px; word-break: break-all; }
+      .cell .note { color: #5c777d; font-size: 10px; line-height: 1.4; margin-top: 2px; }
+      .meta { color: var(--muted); font-size: 12px; }
+      .meta b { color: var(--teal); font-weight: normal; }
+      .atlas { border: 1px solid var(--line); background: #0a1014; padding: 8px; overflow: auto; }
+      .error {
+        border: 1px solid #a33; background: #2a1414; color: #f0b4b4; padding: 14px; margin-top: 16px;
+      }
+      @media (prefers-reduced-motion: reduce) { button:active { transform: none; } }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>BOZO · SPRITE PREVIEW</h1>
+      <p class="lede">
+        M1 approval gate. Every body animation and every screen expression, played from
+        <code>dist/bozo-sheet.png</code> + <code>dist/bozo-anims.json</code> through the shared player
+        that the desktop app and the website both use.
+      </p>
+      <p class="meta" id="meta"></p>
+
+      <div id="error" hidden class="error"></div>
+
+      <h2>Stage</h2>
+      <div class="stage">
+        <div class="stage-canvas"><canvas id="hero"></canvas></div>
+        <div class="controls">
+          <div class="row">
+            <label for="scale">Scale</label>
+            <span class="chips" id="scales"></span>
+          </div>
+          <div class="row">
+            <label for="speed">Speed</label>
+            <input id="speed" type="range" min="0.25" max="2.5" step="0.05" value="1" />
+            <span id="speedOut" class="meta">1.00&times;</span>
+          </div>
+          <div class="row">
+            <label for="reduce">Reduce motion</label>
+            <input id="reduce" type="checkbox" />
+            <span class="meta">holds frame 0, as <code>prefers-reduced-motion</code> does</span>
+          </div>
+          <div class="row"><label>Animation</label><span class="chips" id="animBtns"></span></div>
+          <div class="row"><label>Expression</label><span class="chips" id="faceBtns"></span></div>
+          <p class="meta" id="current"></p>
+        </div>
+      </div>
+
+      <h2>Every animation</h2>
+      <div class="grid" id="animGrid"></div>
+
+      <h2>Every expression</h2>
+      <div class="grid" id="faceGrid"></div>
+
+      <h2>Atlas</h2>
+      <div class="atlas"><img id="atlasImg" alt="Bozo sprite atlas" style="image-rendering: pixelated" /></div>
+    </div>
+
+    <script type="module">
+      import { loadBozo, BozoPlayer } from './player/dist/index.js';
+
+      const $ = (id) => document.getElementById(id);
+
+      function fail(err) {
+        const box = $('error');
+        box.hidden = false;
+        box.textContent =
+          `${err.message}\n\nRun "node tools/pack.ts" in packages/sprites, then reload.`;
+        console.error(err);
+      }
+
+      try {
+        const hero = await loadBozo({
+          canvas: $('hero'),
+          basePath: './dist',
+          scale: 6,
+          animation: 'idle',
+          face: 'neutral',
+          reduceMotion: false,
+        });
+
+        const atlas = hero.atlas;
+        const animNames = Object.keys(atlas.animations);
+        const faceNames = Object.keys(atlas.faces);
+        const bodyFrames = animNames.reduce((n, k) => n + atlas.animations[k].frames.length, 0);
+        const faceFrames = faceNames.reduce((n, k) => n + atlas.faces[k].frames.length, 0);
+
+        $('meta').innerHTML =
+          `sheet <b>${atlas.meta.sheetW}&times;${atlas.meta.sheetH}</b> · ` +
+          `frame <b>${atlas.meta.frameW}&times;${atlas.meta.frameH}</b> · ` +
+          `anchor <b>${atlas.meta.anchor.x},${atlas.meta.anchor.y}</b> · ` +
+          `<b>${animNames.length}</b> animations / <b>${bodyFrames}</b> frames · ` +
+          `<b>${faceNames.length}</b> expressions / <b>${faceFrames}</b> frames`;
+
+        $('atlasImg').src = `./dist/${atlas.meta.sheet}`;
+        $('atlasImg').width = atlas.meta.sheetW * 2;
+
+        const describe = () => {
+          const def = atlas.animations[hero.animation];
+          $('current').textContent =
+            `${hero.animation} (${def.frames.length} frames, ${def.loop ? 'loop' : 'once'}` +
+            `${def.loopFrom ? `, loops from ${def.loopFrom}` : ''}) + ${hero.face}` +
+            `${def.note ? ` — ${def.note}` : ''}`;
+        };
+
+        // Scale buttons: the product offers 2x / 3x / 4x; 6x is here to inspect pixels.
+        const scales = $('scales');
+        for (const s of [2, 3, 4, 6]) {
+          const b = document.createElement('button');
+          b.textContent = `${s}×`;
+          b.setAttribute('aria-pressed', String(s === 6));
+          b.onclick = () => {
+            hero.setScale(s);
+            [...scales.children].forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+          };
+          scales.append(b);
+        }
+
+        $('speed').oninput = (e) => {
+          const v = Number(e.target.value);
+          hero.setSpeed(v);
+          $('speedOut').textContent = `${v.toFixed(2)}×`;
+        };
+        $('reduce').onchange = (e) => hero.setReduceMotion(e.target.checked);
+
+        const animBtns = $('animBtns');
+        for (const name of animNames) {
+          const b = document.createElement('button');
+          b.textContent = name;
+          b.setAttribute('aria-pressed', String(name === 'idle'));
+          b.onclick = () => {
+            hero.setAnimation(name, { restart: true });
+            [...animBtns.children].forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+            describe();
+          };
+          animBtns.append(b);
+        }
+
+        const faceBtns = $('faceBtns');
+        for (const name of faceNames) {
+          const b = document.createElement('button');
+          b.textContent = name;
+          b.setAttribute('aria-pressed', String(name === 'neutral'));
+          b.onclick = () => {
+            hero.setFace(name, { restart: true });
+            [...faceBtns.children].forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+            describe();
+          };
+          faceBtns.append(b);
+        }
+        describe();
+
+        // One live player per animation, so the whole set can be judged at once.
+        const sheet = $('atlasImg');
+        await sheet.decode();
+
+        const cell = (label, note) => {
+          const el = document.createElement('div');
+          el.className = 'cell';
+          const c = document.createElement('canvas');
+          el.append(c);
+          const n = document.createElement('div');
+          n.className = 'name';
+          n.textContent = label;
+          el.append(n);
+          if (note) {
+            const d = document.createElement('div');
+            d.className = 'note';
+            d.textContent = note;
+            el.append(d);
+          }
+          return { el, canvas: c };
+        };
+
+        for (const name of animNames) {
+          const def = atlas.animations[name];
+          const { el, canvas } = cell(name, def.note);
+          $('animGrid').append(el);
+          const face =
+            name === 'sleep' ? 'sleepy'
+            : name === 'think' ? 'loading'
+            : name === 'talk' ? 'talk'
+            : name === 'wave' ? 'happy'
+            : name === 'dance' ? 'excited'
+            : 'neutral';
+          const p = new BozoPlayer({ canvas, atlas, sheet, scale: 2, animation: name, face });
+          p.start();
+        }
+
+        for (const name of faceNames) {
+          const def = atlas.faces[name];
+          const { el, canvas } = cell(name, `${def.frames.length} frame${def.frames.length > 1 ? 's' : ''}`);
+          $('faceGrid').append(el);
+          const p = new BozoPlayer({ canvas, atlas, sheet, scale: 2, animation: 'idle', face: name });
+          p.start();
+        }
+      } catch (err) {
+        fail(err);
+      }
+    </script>
+  </body>
+</html>

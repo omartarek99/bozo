@@ -1,0 +1,18 @@
+{
+  "name": "@bozo/sprites",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Single source of truth for Bozo's pixel art, animation data and the shared sprite player",
+  "exports": {
+    ".": "./player/index.ts",
+    "./atlas": "./dist/bozo-anims.json",
+    "./palette": "./palette.json"
+  },
+  "scripts": {
+    "build": "node tools/pack.ts",
+    "preview": "node tools/serve.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test src/atlas.test.ts"
+  }
+}
