@@ -5,6 +5,9 @@ packages:
 # esbuild ships a platform binary via a postinstall script; Vite needs it.
 allowBuilds:
   esbuild: true
+  # sharp (via Astro) ships prebuilt binaries; its install script only builds
+  # from source as a fallback, so it is declined on purpose.
+  sharp: false
 
 onlyBuiltDependencies:
   - esbuild
