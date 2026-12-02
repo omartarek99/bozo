@@ -51,7 +51,7 @@
     "updater": {
       "active": true,
       "dialog": false,
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBGRkU5NzgxNUM3OTE0NzUKUldSMUZIbGNnWmYrRDlxM0E2cldSM3RSSGhyQVM5dm44dUNvZVhBdmRrdDVVaE9tZWdNUDNNTHEK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdENjg2OTM0NEY0REY0ODAKUldTQTlFMVBOR2xvZldFamJPSGJKYWJUT1BFaHhrRlhBTDJ4SHJ1VG90aTE0UExZK1d3QVZJK2wK",
       "endpoints": [
         "https://github.com/BOZO_OWNER/bozo/releases/latest/download/latest.json"
       ]
