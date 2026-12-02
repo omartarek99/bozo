@@ -1,0 +1,11 @@
+---
+import Base from '../layouts/Base.astro';
+import { BASE } from '../config';
+import { Content } from '../../../../docs/PRIVACY.md';
+---
+<Base title="Bozo privacy policy" description="How Bozo handles your conversations, API keys and speaker audio.">
+  <main id="main" class="wrap privacy">
+    <a href={BASE}>Back to Bozo</a>
+    <Content />
+  </main>
+</Base>

@@ -129,8 +129,7 @@ $env:TAURI_SIGNING_PRIVATE_KEY = "$HOME\.bozo-keys\bozo-updater.key"; $env:TAURI
 ## Code signing
 
 Bozo is **not** code-signed, so Windows SmartScreen shows "Windows protected
-your PC" on first run. Users choose **More info → Run anyway**. The website FAQ
-explains this.
+your PC" on first run. Users choose **More info → Run anyway**.
 
 To fix it properly you need an OV or EV certificate from a CA (roughly
 $200–600/year). Once you have one, add these secrets and Tauri signs the
@@ -143,3 +142,30 @@ installer automatically — no workflow change needed:
 
 An EV certificate clears SmartScreen immediately; an OV one builds reputation
 over time and downloads.
+
+## Website
+
+For a new empty GitHub repository, replace `OWNER/REPOSITORY` with its name and run these
+commands from the Bozo checkout. This publishes the current commit on `main`.
+
+```powershell
+git remote add origin https://github.com/OWNER/REPOSITORY.git
+git push -u origin HEAD:main
+```
+
+1. In the GitHub repository, open **Settings → Pages** and set **Source** to **GitHub Actions**.
+2. Choose **Actions → Website → Run workflow** on the default branch. The workflow runs the
+   browser tests, builds the site for the configured Pages URL and deploys it. Later changes on
+   the default branch deploy automatically.
+3. Publish the desktop release with its Windows x64 installer attached. The site refreshes the
+   version, size, published date and installer link from GitHub. While the API or installer is
+   unavailable, the download links lead to that repository's Releases page.
+
+The workflow sets `PUBLIC_BOZO_REPOSITORY` to its own `owner/repo` and obtains
+`BOZO_SITE_URL` from Pages. For another static host, set those variables to the release
+repository and the site's full URL (including any subdirectory), run
+`corepack pnpm --filter @bozo/website build`, and deploy `apps/website/dist/`.
+
+With no repository configured, a local build serves the matching installer, if present,
+from `apps/desktop/src-tauri/target/release/bundle/nsis/`. The label identifies it as
+a local build. Without that file the page still works and explains the missing download.

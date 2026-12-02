@@ -1,0 +1,617 @@
+/*
+ * Bozo's site.
+ *
+ * Same palette as packages/sprites/palette.json, so the page and the robot on
+ * it are made of the same colours. Dark terminal ground, teal structure,
+ * yellow for the one thing you came here to do.
+ */
+
+@import '@fontsource/press-start-2p/latin-400.css';
+@import '@fontsource/vt323/latin-400.css';
+
+:root {
+  --screen: #0d1418;
+  --screen-raised: #131f25;
+  --screen-deep: #0a1014;
+  --outline: #0f1a22;
+  --teal: #5ddbc8;
+  --teal-dim: #2fb3a3;
+  --teal-dark: #1f8277;
+  --phosphor: #f8d44d;
+  --phosphor-dim: #d7a829;
+  --ink: #cfe3e5;
+  --muted: #7d9aa0;
+
+  --display: 'Press Start 2P', ui-monospace, monospace;
+  --body: 'VT323', ui-monospace, Consolas, monospace;
+
+  --gutter: 16px;
+  --measure: 1100px;
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--screen);
+  color: var(--ink);
+  font: 20px/1.45 var(--body);
+  -webkit-font-smoothing: none;
+  overflow-x: hidden;
+}
+
+img,
+canvas {
+  display: block;
+  max-width: 100%;
+}
+
+canvas {
+  image-rendering: pixelated;
+}
+
+a {
+  color: var(--teal);
+}
+
+:where(a, button, [tabindex]):focus-visible {
+  outline: 3px solid var(--phosphor);
+  outline-offset: 3px;
+}
+
+.wrap {
+  width: 100%;
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Skip link, visible once focused. */
+.skip {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  background: var(--phosphor);
+  color: var(--screen-deep);
+  padding: 8px 14px;
+  font-family: var(--display);
+  font-size: 11px;
+}
+
+.skip:focus {
+  left: 8px;
+  top: 8px;
+}
+
+/* --------------------------------------------------------------- scanlines */
+
+/*
+ * The CRT overlay. Bozo's face is a screen, so the page he lives on has the
+ * same texture. It can be turned off, and it never appears for someone who
+ * asked for less motion.
+ */
+.scanlines {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.16) 0px,
+    rgba(0, 0, 0, 0.16) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+body[data-crt='off'] .scanlines {
+  display: none;
+}
+
+/* ------------------------------------------------------------- typography */
+
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: 400;
+  line-height: 1.5;
+  margin: 0;
+}
+
+h2 {
+  font-size: clamp(15px, 3.4vw, 22px);
+  color: var(--teal);
+}
+
+h3 {
+  font-size: clamp(12px, 2.6vw, 15px);
+  color: var(--teal);
+}
+
+p {
+  margin: 0 0 12px;
+}
+
+.lede {
+  font-size: clamp(19px, 2.4vw, 24px);
+  color: var(--ink);
+  max-width: 48ch;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.section {
+  padding: clamp(48px, 9vw, 96px) 0;
+}
+
+.section--raised {
+  background: var(--screen-raised);
+  border-top: 2px solid var(--teal-dark);
+  border-bottom: 2px solid var(--teal-dark);
+}
+
+.section__title {
+  margin-bottom: 10px;
+}
+
+/* ----------------------------------------------------------------- buttons */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--display);
+  font-size: 13px;
+  line-height: 1;
+  text-decoration: none;
+  color: var(--screen-deep);
+  background: var(--phosphor);
+  border: 3px solid var(--outline);
+  /* Chunky: a thick bottom edge the press-down state takes away. */
+  border-bottom-width: 8px;
+  padding: 16px 22px;
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: #ffe375;
+}
+
+.btn:active {
+  border-bottom-width: 3px;
+  transform: translateY(5px);
+}
+
+.btn--small {
+  font-size: 10px;
+  padding: 10px 14px;
+  border-width: 2px;
+  border-bottom-width: 5px;
+}
+
+.btn--small:active {
+  border-bottom-width: 2px;
+  transform: translateY(3px);
+}
+
+.btn--ghost {
+  color: var(--teal);
+  background: transparent;
+  border-color: var(--teal-dark);
+}
+
+.btn--ghost:hover {
+  background: var(--teal-dark);
+  color: var(--screen-deep);
+}
+
+/* -------------------------------------------------------------------- nav */
+
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--screen) 92%, transparent);
+  border-bottom: 2px solid var(--teal-dark);
+  backdrop-filter: blur(2px);
+}
+
+.nav__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.nav__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--display);
+  font-size: 15px;
+  color: var(--teal);
+  text-decoration: none;
+}
+
+.nav__links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nav__links a {
+  font-family: var(--display);
+  font-size: 10px;
+  color: var(--muted);
+  text-decoration: none;
+  padding: 8px;
+}
+
+.nav__links a:hover {
+  color: var(--teal);
+}
+
+@media (max-width: 620px) {
+  .nav__links .nav__hide-sm {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------- hero */
+
+.hero {
+  position: relative;
+  padding: clamp(32px, 7vw, 72px) 0 clamp(40px, 8vw, 80px);
+  text-align: center;
+}
+
+.hero__logo {
+  font-family: var(--display);
+  font-size: clamp(42px, 13vw, 128px);
+  line-height: 1;
+  color: var(--teal);
+  margin: 0 0 18px;
+  letter-spacing: 2px;
+  /* Hard pixel shadow, no blur. */
+  text-shadow:
+    4px 4px 0 var(--teal-dark),
+    8px 8px 0 var(--outline);
+}
+
+.hero__tagline {
+  font-size: clamp(20px, 3vw, 28px);
+  color: var(--ink);
+  margin: 0 auto 26px;
+  max-width: 24ch;
+}
+
+.hero__stage {
+  display: flex;
+  justify-content: center;
+  margin: 8px 0 26px;
+  min-height: 192px;
+}
+
+.hero__cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.hero__meta {
+  font-size: 18px;
+  color: var(--muted);
+  min-height: 1.4em;
+}
+
+.hero__secondary {
+  color: var(--teal);
+  font-size: 19px;
+}
+
+/* --------------------------------------------------------------- features */
+
+.feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: clamp(20px, 5vw, 56px);
+  align-items: center;
+  padding: clamp(28px, 5vw, 52px) 0;
+  border-bottom: 2px solid rgba(47, 179, 163, 0.25);
+}
+
+.feature:last-of-type {
+  border-bottom: 0;
+}
+
+/* Alternating, like the reference's character blocks. */
+.feature:nth-child(even) .feature__stage {
+  order: 2;
+}
+
+.feature__stage {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  min-height: 160px;
+  padding: 18px;
+  background: var(--screen-deep);
+  border: 2px solid var(--teal-dark);
+}
+
+.feature__body p {
+  max-width: 46ch;
+}
+
+.feature__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+@media (max-width: 760px) {
+  .feature {
+    grid-template-columns: 1fr;
+  }
+  .feature:nth-child(even) .feature__stage {
+    order: 0;
+  }
+}
+
+/* ---------------------------------------------------------- boot sequence */
+
+.boot {
+  background: var(--screen-deep);
+  border: 2px solid var(--teal-dark);
+  padding: clamp(16px, 3vw, 26px);
+  margin: 0;
+  counter-reset: step;
+}
+
+.boot__line {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 7px 0;
+}
+
+.boot__line::before {
+  content: '>';
+  color: var(--phosphor);
+  font-family: var(--display);
+  font-size: 11px;
+  flex: none;
+}
+
+.boot__line dt {
+  font-family: var(--display);
+  font-size: 11px;
+  color: var(--teal);
+  flex: none;
+}
+
+.boot__line dd {
+  margin: 0;
+  color: var(--ink);
+}
+
+@media (max-width: 560px) {
+  .boot__line {
+    flex-wrap: wrap;
+  }
+}
+
+/* ------------------------------------------------------------- the toy */
+
+.toy {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: clamp(16px, 4vw, 36px);
+  align-items: start;
+}
+
+.toy__stage {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 170px;
+  padding: 14px;
+  background: var(--screen-deep);
+  border: 2px solid var(--teal-dark);
+}
+
+.toy__group {
+  margin: 0 0 14px;
+}
+
+.toy__legend {
+  font-family: var(--display);
+  font-size: 10px;
+  color: var(--muted);
+  display: block;
+  margin-bottom: 7px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--teal);
+  background: var(--screen-deep);
+  border: 2px solid var(--teal-dark);
+  border-bottom-width: 4px;
+  padding: 7px 10px;
+  cursor: pointer;
+}
+
+.chip:hover {
+  background: var(--teal-dark);
+  color: var(--screen-deep);
+}
+
+.chip:active {
+  border-bottom-width: 2px;
+  transform: translateY(2px);
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--teal);
+  color: var(--screen-deep);
+  border-color: var(--outline);
+}
+
+@media (max-width: 620px) {
+  .toy {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ----------------------------------------------------------------- footer */
+
+.foot {
+  border-top: 2px solid var(--teal-dark);
+  padding: 28px 0 40px;
+  color: var(--muted);
+}
+
+.foot__inner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.foot__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.foot__model {
+  font-family: var(--display);
+  font-size: 10px;
+  color: var(--phosphor);
+  opacity: 0.75;
+}
+
+.note {
+  font-size: 18px;
+  color: var(--muted);
+}
+
+/* -------------------------------------------------------- reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .scanlines {
+    display: none;
+  }
+  .btn:active,
+  .chip:active {
+    transform: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+[hidden] { display: none !important; }
+html { scroll-padding-top: 76px; }
+.nav__brand img, .hero__poster { image-rendering: pixelated; }
+.nav__links .btn { color: var(--screen-deep); }
+.hero {
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 55%, transparent 20%, var(--screen) 74%),
+    linear-gradient(#192c30 1px, transparent 1px),
+    linear-gradient(90deg, #192c30 1px, transparent 1px);
+  background-size: auto, 32px 32px, 32px 32px;
+}
+.hero__stage {
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.hero__stage > * { grid-area: 1 / 1; z-index: 1; }
+.hero__stage:has([data-ready]) .hero__poster { visibility: hidden; }
+.hero__stage::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  width: min(336px, 82%);
+  height: 4px;
+  background: var(--teal-dark);
+  box-shadow: 0 4px 0 var(--outline);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .arriving { animation: walk-in 1.1s steps(32, end) both; }
+  @keyframes walk-in { from { transform: translateX(-144px); } to { transform: translateX(0); } }
+}
+.feature__stage, .toy__stage {
+  background-image: radial-gradient(#21343a 1px, transparent 1px);
+  background-size: 12px 12px;
+  box-shadow: 4px 4px 0 var(--outline);
+}
+.chip:disabled { opacity: .7; cursor: default; }
+.privacy { max-width: 80ch; padding-block: 36px 72px; overflow-wrap: anywhere; }
+.privacy h1 { font-size: clamp(1.3rem, 4vw, 2rem); }
+.privacy h1, .privacy h2, .privacy h3 { margin: 1.5em 0 .65em; }
+.privacy td, .privacy th { padding: .4em; text-align: left; vertical-align: top; }
+@media (max-width: 620px) {
+  .nav__inner { flex-wrap: wrap; gap: 6px; }
+  .nav__links { gap: 2px; }
+  .nav__links a { padding-inline: 5px; }
+  .nav__brand { gap: 5px; font-size: 12px; }
+  .nav__brand img { width: 24px; height: 24px; }
+  .nav__links .nav__hide-sm { display: inline; }
+}

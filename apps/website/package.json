@@ -1,0 +1,25 @@
+{
+  "name": "@bozo/website",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "predev": "node scripts/sync-sprites.mjs",
+    "dev": "astro dev",
+    "prebuild": "node scripts/sync-sprites.mjs",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "playwright test",
+    "test:install": "playwright install chromium"
+  },
+  "dependencies": {
+    "@bozo/sprites": "workspace:*",
+    "@fontsource/press-start-2p": "^5",
+    "@fontsource/vt323": "^5",
+    "astro": "^5"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4",
+    "@playwright/test": "^1"
+  }
+}

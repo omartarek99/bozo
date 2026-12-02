@@ -1,0 +1,252 @@
+---
+import Base from '../layouts/Base.astro';
+import { localInstaller } from '../lib/local-installer';
+import {
+  BASE,
+  RELEASES_URL,
+  REPO_URL,
+  SITE,
+} from '../config.ts';
+import { fetchLatestRelease, releaseSummary } from '../lib/release.ts';
+
+// Resolved at build time so the page ships with a real version and size; the
+// client refreshes it so a cached page cannot go stale (§6.3).
+const local = localInstaller();
+const release = local?.release ?? await fetchLatestRelease();
+const downloadUrl = release?.url ?? RELEASES_URL;
+const fallback = RELEASES_URL ? 'Windows 10 or 11 · x64' : 'The Windows installer is not available in this checkout.';
+const summary = release ? releaseSummary(release) + (local ? ' · Local build' : '') : fallback;
+
+/**
+ * The showcase blocks, in the reference's shape: a big animated character, a
+ * short name, and copy with some wit in it.
+ */
+const features = [
+  {
+    id: 'hangs-out',
+    name: 'Hangs out',
+    animation: 'idle',
+    face: 'neutral',
+    cycle: ['idle', 'walk_right', 'sit', 'sleep'],
+    copy: `He roams your taskbar and naps when it’s quiet.`,
+  },
+  {
+    id: 'answers',
+    name: 'Answers anything',
+    animation: 'think',
+    face: 'loading',
+    cycle: ['think', 'point', 'laptop'],
+    copy: `Chat offline or search the web with Claude.`,
+  },
+  {
+    id: 'feelings',
+    name: 'Has feelings',
+    animation: 'idle',
+    face: 'happy',
+    allFaces: true,
+    copy: `Share good news and watch his eyes light up.`,
+  },
+  {
+    id: 'talks',
+    name: 'Talks back',
+    animation: 'talk',
+    face: 'talk',
+    beep: true,
+    copy: `Hear his replies in a Windows voice.`,
+  },
+  {
+    id: 'music',
+    name: 'Loves music',
+    animation: 'dance',
+    face: 'excited',
+    chiptune: true,
+    copy: `Play a song and he dances to the beat.`,
+  },
+] as const;
+
+---
+
+<Base>
+  <!-- ----------------------------------------------------------- nav -->
+  <header class="nav">
+    <div class="wrap nav__inner">
+      <a class="nav__brand" href="#top">
+        <img src={`${BASE}favicon.png`} alt="" width="32" height="32" />
+        BOZO
+      </a>
+      <nav aria-label="Main">
+        <ul class="nav__links">
+          <li><a href="#features" class="nav__hide-sm">Features</a></li>
+          {REPO_URL && <li><a href={REPO_URL}>GitHub</a></li>}
+          <li>
+            <a class="btn btn--small" href={downloadUrl ?? '#download'} data-download>Download</a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- -------------------------------------------------------- hero -->
+    <section class="hero" id="top">
+      <div class="wrap">
+        <h1 class="hero__logo">BOZO</h1>
+        <p class="hero__tagline">{SITE.tagline}</p>
+
+        <div class="hero__stage">
+          <img class="hero__poster" src={`${BASE}bozo-wave.png`} width="192" height="192" alt="" />
+          <canvas
+            data-sprite
+            data-hero
+            data-animation="wave"
+            data-face="happy"
+            data-scale="4"
+            width="192"
+            height="192"
+            role="img"
+            aria-label="Bozo, a small teal and white pixel robot, waving"
+          ></canvas>
+        </div>
+
+        <div class="hero__cta" id="download">
+          {downloadUrl && <a class="btn" href={downloadUrl} download={Boolean(local)} data-download>Download for Windows</a>}
+          <p class="hero__meta" data-release-summary>{summary}</p>
+          <p class="hero__meta" data-platform-note hidden>
+            Windows only for now.{REPO_URL && <> <a href={REPO_URL}>Watch the repository</a> for other platforms.</>}
+          </p>
+          <a class="hero__secondary" href="#features">See what he can do</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------------------------------------------- features -->
+    <section class="section section--raised" id="features">
+      <div class="wrap">
+        <h2 class="section__title">What he does</h2>
+
+        {
+          features.map((feature) => (
+            <article class="feature" id={feature.id}>
+              <div class="feature__stage">
+                <canvas
+                  data-sprite
+                  data-animation={feature.animation}
+                  data-face={feature.face}
+                  data-scale="3"
+                  data-cycle={'cycle' in feature ? (feature.cycle as readonly string[]).join(',') : undefined}
+                  data-all-faces={'allFaces' in feature ? '' : undefined}
+                  width="144"
+                  height="144"
+                  role="img"
+                  aria-label={`Bozo: ${feature.name.toLowerCase()}`}
+                ></canvas>
+              </div>
+              <div class="feature__body">
+                <h3>{feature.name}</h3>
+                <p>{feature.copy}</p>
+                <div class="feature__controls">
+                  {'beep' in feature && (
+                    <button type="button" class="chip" data-beep>
+                      Play his beep
+                    </button>
+                  )}
+                  {'chiptune' in feature && (
+                    <button type="button" class="chip" data-chiptune aria-pressed="false">
+                      Play a tune
+                    </button>
+                  )}
+                </div>
+              </div>
+            </article>
+          ))
+        }
+      </div>
+    </section>
+
+    <!-- ----------------------------------------------- boot sequence -->
+    <section class="section" id="start">
+      <div class="wrap">
+        <h2 class="section__title">Getting him running</h2>
+        <dl class="boot">
+          <div class="boot__line">
+            <dt>01</dt>
+            <dd>Run the Windows installer.</dd>
+          </div>
+          <div class="boot__line">
+            <dt>02</dt>
+            <dd>
+              Choose a local model or enter your Anthropic API key.
+            </dd>
+          </div>
+          <div class="boot__line">
+            <dt>03</dt>
+            <dd>Double-click Bozo or press Ctrl + Shift + B to chat.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------- toy -->
+    <section class="section section--raised" id="sandbox">
+      <div class="wrap">
+        <h2 class="section__title">Poke him</h2>
+        <p class="lede">Pick a move and a face.</p>
+        <p data-sprite-error hidden>The animation controls couldn’t load. Reload the page to try again.</p>
+        <noscript>Enable JavaScript to try the animation controls.</noscript>
+
+        <div class="toy">
+          <div class="toy__stage">
+            <canvas
+              data-sprite
+              data-toy
+              data-animation="idle"
+              data-face="neutral"
+              data-scale="3"
+              width="144"
+              height="144"
+              role="img"
+              aria-label="Bozo, responding to the controls beside him"
+            ></canvas>
+          </div>
+
+          <div>
+            <div class="toy__group">
+              <span class="toy__legend" id="toy-anims">Moves</span>
+              <div class="chips" role="group" aria-labelledby="toy-anims" data-toy-animations></div>
+            </div>
+            <div class="toy__group">
+              <span class="toy__legend" id="toy-faces">Faces</span>
+              <div class="chips" role="group" aria-labelledby="toy-faces" data-toy-faces></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ------------------------------------------------------- footer -->
+  <footer class="foot">
+    <div class="wrap foot__inner">
+      <div>
+        <span class="foot__model">{SITE.modelNumber}</span>
+        <span class="note"> &copy; {new Date().getFullYear()} Bozo</span>
+      </div>
+      <ul class="foot__links">
+        {REPO_URL && <li><a href={REPO_URL}>GitHub</a></li>}
+        <li><a href={`${BASE}privacy/`}>Privacy</a></li>
+        {RELEASES_URL && <li><a href={RELEASES_URL}>Releases</a></li>}
+        <li>
+          <button type="button" class="chip" data-crt-toggle aria-pressed="true">
+            Scanlines
+          </button>
+        </li>
+      </ul>
+    </div>
+  </footer>
+
+  <script>
+    import { bootSite } from '../scripts/site.ts';
+    void bootSite();
+  </script>
+</Base>

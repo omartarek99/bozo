@@ -70,6 +70,16 @@ corepack pnpm --filter @bozo/desktop app:dev
 The first run compiles the Rust side and takes a few minutes; later runs are
 seconds.
 
+### Website
+
+From the repository root, run `corepack pnpm --filter @bozo/website dev` to meet Bozo in a browser.
+For a production preview, run `corepack pnpm --filter @bozo/website build`, then
+`corepack pnpm --filter @bozo/website preview`. Open the local URL printed by Astro.
+
+The site uses the desktop atlas, player and privacy policy. A local build can serve the matching
+NSIS installer from the desktop bundle directory. Published builds get their download from the
+repository's latest GitHub Release. See [website deployment](docs/RELEASE.md#website) for setup.
+
 ### Tests
 
 ```powershell
@@ -83,6 +93,14 @@ cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
 ```powershell
 node --test packages/sprites/src/atlas.test.ts
 ```
+
+For the website, run `corepack pnpm --filter @bozo/website test:install` once and
+`corepack pnpm --filter @bozo/website test`. The Playwright suite builds its own static
+site under a project subpath and uses release fixtures. Set `BOZO_BROWSER_CHANNEL=chrome`
+to use an installed Google Chrome instead of downloading Chromium.
+
+To run a mobile Lighthouse audit against the production preview, use
+`npx --yes lighthouse@13.6.0 http://localhost:4321/ --only-categories=performance,accessibility,seo`.
 
 Two Rust tests are `#[ignore]`d because they touch real hardware: WASAPI
 loopback capture and the Windows credential store. Run them on a desktop with
