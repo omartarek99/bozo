@@ -27,8 +27,8 @@ The keypair already exists, generated outside the repository:
 
 | | |
 |---|---|
-| Private key | `C:\Users\user\.bozo-keys\bozo-updater.key` |
-| Public key | `C:\Users\user\.bozo-keys\bozo-updater.key.pub` |
+| Private key | `C:\Users\admin\.bozo-keys\bozo-updater.key` |
+| Public key | `C:\Users\admin\.bozo-keys\bozo-updater.key.pub` |
 | Public key in config | already pasted into `tauri.conf.json` |
 
 In **Settings → Secrets and variables → Actions → New repository secret**, add:
@@ -39,7 +39,7 @@ In **Settings → Secrets and variables → Actions → New repository secret**,
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | empty (the key was generated without one) |
 
 ```powershell
-Get-Content C:\Users\user\.bozo-keys\bozo-updater.key | Set-Clipboard
+Get-Content C:\Users\admin\.bozo-keys\bozo-updater.key | Set-Clipboard
 ```
 
 **Back up that private key somewhere safe.** Lose it and you cannot ship
@@ -67,7 +67,7 @@ installer whose updater never offers itself, which is a miserable thing to
 discover after release.
 
 ```powershell
-cd C:\Users\user\Downloads\bozo; node -e "const f='apps/desktop/src-tauri/tauri.conf.json',j=require('fs');const c=JSON.parse(j.readFileSync(f,'utf8'));c.version='1.0.0';j.writeFileSync(f,JSON.stringify(c,null,2)+'\n')"
+cd C:\Users\admin\Downloads\bozo; node -e "const f='apps/desktop/src-tauri/tauri.conf.json',j=require('fs');const c=JSON.parse(j.readFileSync(f,'utf8'));c.version='1.0.0';j.writeFileSync(f,JSON.stringify(c,null,2)+'\n')"
 ```
 
 ### 2. Commit, tag and push
@@ -115,7 +115,7 @@ Produces the same installer as CI, in
 `apps/desktop/src-tauri/target/release/bundle/nsis/`.
 
 ```powershell
-cd C:\Users\user\Downloads\bozo\apps\desktop; corepack pnpm exec tauri build
+cd C:\Users\admin\Downloads\bozo\apps\desktop; corepack pnpm exec tauri build
 ```
 
 To produce signed update artifacts as well:
