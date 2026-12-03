@@ -98,12 +98,12 @@ export default function SettingsApp() {
     }
   };
 
-  if (!loaded) return <div className="settings settings--loading">Loading…</div>;
+  if (!loaded) return <main className="settings settings--loading">Loading…</main>;
 
   const free = settings.provider === 'openai-compatible';
 
   return (
-    <div className="settings">
+    <main className="settings">
       <h1 className="settings__title">Bozo</h1>
 
       {/* ------------------------------------------------------- brain */}
@@ -529,6 +529,6 @@ export default function SettingsApp() {
           Privacy
         </button>
       </footer>
-    </div>
+    </main>
   );
 }

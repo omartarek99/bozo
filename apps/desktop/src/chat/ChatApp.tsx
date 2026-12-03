@@ -7,7 +7,6 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { openUrl } from '@tauri-apps/plugin-opener';
 
 import {
   closeChat,
@@ -17,6 +16,7 @@ import {
   requestVoiceStop,
   type ProviderSelection,
 } from '../lib/chat.ts';
+import { openExternal } from '../lib/links.ts';
 import type { Source } from '../lib/history.ts';
 import { useSettings } from '../stores/settings.ts';
 import { Onboarding } from './Onboarding.tsx';
@@ -40,7 +40,7 @@ function SourceChips({ sources }: { sources: Source[] }) {
             type="button"
             className="chip"
             title={`${source.title} — ${source.url}`}
-            onClick={() => void openUrl(source.url).catch(() => {})}
+            onClick={() => void openExternal(source.url)}
           >
             {hostOf(source.url)}
           </button>
@@ -141,21 +141,21 @@ export default function ChatApp() {
   );
 
   if (ready === null || !settingsLoaded) {
-    return <div className="panel panel--loading">Waking up…</div>;
+    return <main className="panel panel--loading">Waking up…</main>;
   }
 
   if (!ready) {
     return (
-      <div className="panel">
+      <main className="panel">
         <Onboarding onDone={() => setReady(true)} />
-      </div>
+      </main>
     );
   }
 
   const busy = status !== 'idle';
 
   return (
-    <div className="panel">
+    <main className="panel">
       <header className="panel__bar">
         <h1 className="panel__title">Bozo</h1>
         <div className="panel__actions">
@@ -275,6 +275,6 @@ export default function ChatApp() {
           </button>
         )}
       </form>
-    </div>
+    </main>
   );
 }
