@@ -39,6 +39,31 @@
 
 html {
   scroll-behavior: smooth;
+  scrollbar-color: var(--teal-dark) var(--screen-deep);
+}
+
+/* Square edges and the same dark screen and teal bezel as the page. */
+::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--screen-deep);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--teal-dark);
+  border: 3px solid var(--screen-deep);
+  border-radius: 0;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--teal);
+}
+
+::-webkit-scrollbar-corner {
+  background: var(--screen-deep);
 }
 
 body {

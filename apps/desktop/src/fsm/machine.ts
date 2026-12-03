@@ -309,7 +309,7 @@ export function reduce(
     if (state.name === 'thinking' || state.name === 'talking') return state;
     return enter(state, now, {
       name: 'dancing',
-      animation: event.intensity >= 0.5 ? 'dance' : 'listen',
+      animation: 'dance',
       face: 'excited',
       nextDecisionAt: now + MAX_STATE_MS,
     });
@@ -319,7 +319,7 @@ export function reduce(
       return reduce(state, { type: 'musicStart', intensity: event.intensity }, options);
     }
     if (state.name !== 'dancing') return state;
-    const animation: AnimName = event.intensity >= 0.5 ? 'dance' : 'listen';
+    const animation: AnimName = 'dance';
     if (animation === state.animation) {
       // Keep dancing: refresh the deadline so the safety net does not fire.
       return { ...state, nextDecisionAt: now + MAX_STATE_MS };

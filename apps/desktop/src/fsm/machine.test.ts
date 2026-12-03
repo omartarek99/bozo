@@ -203,6 +203,11 @@ describe('interrupt ranking (§5.2)', () => {
     expect(reduce(idle, { type: 'musicLevel', intensity: 0.9 }, opts({ musicEnabled: false })).name).toBe('idle');
     expect(reduce(stateNamed('thinking'), { type: 'musicLevel', intensity: 0.9 }, opts()).name).toBe('thinking');
   });
+  it('dances to quiet music rather than switching to the listening pose', () => {
+    const start = reduce(stateNamed('idle'), { type: 'musicStart', intensity: 0.1 }, opts());
+    expect(start.animation).toBe('dance');
+    expect(reduce(start, { type: 'musicLevel', intensity: 0.1 }, opts()).animation).toBe('dance');
+  });
   it('music never interrupts a reply', () => {
     for (const name of ['thinking', 'talking'] as StateName[]) {
       const s = stateNamed(name);
