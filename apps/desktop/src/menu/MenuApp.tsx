@@ -1,14 +1,4 @@
-/**
- * The panel that opens when you click Bozo.
- *
- * A click used to make him jump and say something, and the chat was hidden
- * behind a double-click nobody discovers. This puts the useful things one
- * click away: a box to ask him something, and the handful of actions worth
- * having to hand.
- *
- * Asking from here opens the chat panel with the question already sent, so the
- * answer arrives somewhere it can show sources and be scrolled back through.
- */
+/** The quick menu opens when Bozo is right-clicked. */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -19,7 +9,6 @@ import { emitPetAction } from '../lib/petActions.ts';
 interface Action {
   id: string;
   label: string;
-  hint: string;
   run: () => void | Promise<void>;
 }
 
@@ -88,25 +77,14 @@ export default function MenuApp() {
     {
       id: 'chat',
       label: 'Open chat',
-      hint: 'The full conversation',
       run: () => {
         void openChat().catch(() => {});
         dismiss();
       },
     },
     {
-      id: 'dance',
-      label: 'Dance',
-      hint: 'Have a boogie',
-      run: () => {
-        void emitPetAction('dance');
-        dismiss();
-      },
-    },
-    {
       id: 'nap',
       label: 'Take a nap',
-      hint: 'Settle down',
       run: () => {
         void emitPetAction('sleep');
         dismiss();
@@ -115,7 +93,6 @@ export default function MenuApp() {
     {
       id: 'settings',
       label: 'Settings',
-      hint: 'Voice, music, brain',
       run: () => {
         void openSettings().catch(() => {});
         dismiss();
@@ -124,7 +101,6 @@ export default function MenuApp() {
     {
       id: 'hide',
       label: 'Hide Bozo',
-      hint: 'Back via the tray',
       run: () => {
         void setPetVisible(false).catch(() => {});
         dismiss();
@@ -164,7 +140,6 @@ export default function MenuApp() {
           <li key={action.id}>
             <button type="button" className="menu__item" onClick={() => void action.run()}>
               <span className="menu__label">{action.label}</span>
-              <span className="menu__hint">{action.hint}</span>
             </button>
           </li>
         ))}

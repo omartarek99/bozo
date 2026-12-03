@@ -1,6 +1,6 @@
 /**
- * Bozo on screen: the sprite canvas, dragging, and the silhouette upload that
- * makes the transparent window click through everywhere except on him.
+ * Bozo on screen: the sprite canvas, dragging, and the hit area that
+ * makes the transparent window click through outside his sprite.
  */
 
 import { useCallback, useEffect, useRef } from 'react';
@@ -9,7 +9,7 @@ import { BozoPlayer, loadBozo } from '@bozo/sprites';
 import { dropPet, movePetBy, setDragLock, setHitMask } from '../lib/bridge.ts';
 import type { BozoEvent, BozoState } from '../fsm/types.ts';
 
-/** How often the on-screen frame is checked for a shape change. */
+/** How often the sprite position and size are checked for changes. */
 const MASK_POLL_MS = 40;
 
 /** Pointer travel before a press counts as a drag rather than a click. */
@@ -21,8 +21,8 @@ interface Props {
   scale: number;
   reduceMotion: boolean;
   onOpenChat: () => void;
-  /** A plain click on Bozo: opens the quick menu. */
-  onClickBozo?: () => void;
+  /** Right-click opens the quick menu. */
+  onOpenMenu?: () => void;
   /**
    * Increments once per spoken word. Each change steps the talk animation on
    * a frame, so Bozo's mouth tracks the speech instead of looping on a timer
@@ -48,7 +48,7 @@ export function PetStage({
   scale,
   reduceMotion,
   onOpenChat,
-  onClickBozo,
+  onOpenMenu,
   boundaryTick = 0,
   bpm = null,
 }: Props) {
@@ -72,7 +72,7 @@ export function PetStage({
       animation: 'idle',
       face: 'neutral',
       reduceMotion,
-      withHitTest: true,
+      withHitTest: false,
     })
       .then((p) => {
         if (disposed) {
@@ -130,35 +130,34 @@ export function PetStage({
     playerRef.current?.setSpeed(bpm ? bpm / 120 : 1);
   }, [bpm]);
 
-  /* ------------------------------------------------ silhouette -> Rust */
+  /* ------------------------------------------------ clickable sprite area */
 
   useEffect(() => {
-    let lastKey = '';
+    let lastGeometry = '';
     let stopped = false;
+    let publishing = false;
 
     const publish = async () => {
       const player = playerRef.current;
       const canvas = canvasRef.current;
-      if (!player || !canvas) return;
-      if (player.frameKey === lastKey) return;
-
-      const mask = player.currentMask();
-      if (!mask) return;
+      if (!player || !canvas || publishing) return;
 
       const rect = canvas.getBoundingClientRect();
+      const scale = player.getScale();
+      const geometry = `${rect.left},${rect.top},${scale}`;
+      if (geometry === lastGeometry) return;
+
+      const { frameW, frameH } = player.atlas.meta;
+      const mask = new Uint8Array(frameW * frameH).fill(1);
+      publishing = true;
       try {
-        await setHitMask(
-          mask,
-          player.atlas.meta.frameW,
-          player.atlas.meta.frameH,
-          player.getScale(),
-          rect.left,
-          rect.top,
-        );
-        lastKey = player.frameKey;
+        await setHitMask(mask, frameW, frameH, scale, rect.left, rect.top);
+        lastGeometry = geometry;
       } catch {
         // Outside Tauri there is nothing to upload to.
         stopped = true;
+      } finally {
+        publishing = false;
       }
     };
 
@@ -226,11 +225,13 @@ export function PetStage({
 
   const onClick = useCallback(() => {
     if (dragRef.current?.moved) return;
-    // He reacts, and the menu opens: the click both feels like something and
-    // leads somewhere.
     send({ type: 'click' });
-    onClickBozo?.();
-  }, [send, onClickBozo]);
+  }, [send]);
+
+  const onContextMenu = useCallback((event: React.MouseEvent<HTMLCanvasElement>) => {
+    event.preventDefault();
+    onOpenMenu?.();
+  }, [onOpenMenu]);
 
   const onDoubleClick = useCallback(() => {
     send({ type: 'doubleClick' });
@@ -247,6 +248,7 @@ export function PetStage({
       onPointerCancel={onPointerUp}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
+      onContextMenu={onContextMenu}
       aria-label={`Bozo, ${state.name}`}
       role="img"
     />

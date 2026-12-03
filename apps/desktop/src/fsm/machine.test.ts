@@ -197,6 +197,12 @@ describe('interrupt ranking (§5.2)', () => {
     }
   });
 
+  it('resumes dancing when music continues after an interruption', () => {
+    const idle = stateNamed('idle');
+    expect(reduce(idle, { type: 'musicLevel', intensity: 0.9 }, opts()).name).toBe('dancing');
+    expect(reduce(idle, { type: 'musicLevel', intensity: 0.9 }, opts({ musicEnabled: false })).name).toBe('idle');
+    expect(reduce(stateNamed('thinking'), { type: 'musicLevel', intensity: 0.9 }, opts()).name).toBe('thinking');
+  });
   it('music never interrupts a reply', () => {
     for (const name of ['thinking', 'talking'] as StateName[]) {
       const s = stateNamed(name);

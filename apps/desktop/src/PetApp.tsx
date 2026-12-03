@@ -380,7 +380,7 @@ export default function PetApp() {
         scale={settings.scale}
         reduceMotion={settings.reduceMotion}
         onOpenChat={requestChat}
-        onClickBozo={requestMenu}
+        onOpenMenu={requestMenu}
         boundaryTick={voice.boundary + music.beat}
         bpm={state.name === 'dancing' ? music.bpm : null}
       />

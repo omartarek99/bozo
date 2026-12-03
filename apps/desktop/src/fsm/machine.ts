@@ -315,6 +315,9 @@ export function reduce(
     });
   }
   if (event.type === 'musicLevel') {
+    if (state.name === 'idle' && config.musicEnabled) {
+      return reduce(state, { type: 'musicStart', intensity: event.intensity }, options);
+    }
     if (state.name !== 'dancing') return state;
     const animation: AnimName = event.intensity >= 0.5 ? 'dance' : 'listen';
     if (animation === state.animation) {

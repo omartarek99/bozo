@@ -176,16 +176,6 @@ body {
   font-size: 18px;
 }
 
-.menu__hint {
-  font-size: 15px;
-  color: var(--muted);
-  flex: none;
-}
-
-.menu__item:hover .menu__hint {
-  color: var(--teal-dim);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .btn:active:not(:disabled) {
     transform: none;
