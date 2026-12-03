@@ -30,7 +30,15 @@ async function windowLabel(): Promise<string> {
 
 const label = await windowLabel();
 
-if (label === 'settings') {
+if (label === 'menu') {
+  await import('./menu/menu.css');
+  const { default: MenuApp } = await import('./menu/MenuApp.tsx');
+  ReactDOM.createRoot(root).render(
+    <React.StrictMode>
+      <MenuApp />
+    </React.StrictMode>,
+  );
+} else if (label === 'settings') {
   await import('./settings/settings.css');
   const { default: SettingsApp } = await import('./settings/SettingsApp.tsx');
   ReactDOM.createRoot(root).render(

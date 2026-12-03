@@ -18,8 +18,10 @@ import {
   setPetVisible,
   workArea,
 } from './lib/bridge.ts';
+import { onPetAction } from './lib/petActions.ts';
 import {
   onChatEvents,
+  openMenu,
   onVoiceStop,
   openChat,
   openSettings,
@@ -197,6 +199,42 @@ export default function PetApp() {
     void openChat().catch(() => {});
   }, []);
 
+  // A click on Bozo opens the quick menu. He still jumps — the machine's
+  // `click` reaction is what makes him feel poked — but the click now leads
+  // somewhere instead of just being cute.
+  const requestMenu = useCallback(() => {
+    void openMenu().catch(() => {});
+  }, []);
+
+  // Things the menu asks him to do.
+  useEffect(() => {
+    if (!inTauri()) return;
+    let unlisten: (() => void) | null = null;
+    let dead = false;
+    void onPetAction((action) => {
+      switch (action) {
+        case 'dance':
+          send({ type: 'musicStart', intensity: 1 });
+          break;
+        case 'sleep':
+          send({ type: 'systemIdle', millis: Number.MAX_SAFE_INTEGER });
+          break;
+        case 'wave':
+          send({ type: 'replyStart', emotion: 'happy', action: 'wave' });
+          break;
+        case 'jump':
+          send({ type: 'click' });
+          break;
+      }
+    })
+      .then((fn) => (dead ? fn() : (unlisten = fn)))
+      .catch(() => {});
+    return () => {
+      dead = true;
+      unlisten?.();
+    };
+  }, [send]);
+
   // §5.3: the chat also opens on a global hotkey, configurable in settings.
   useEffect(() => {
     if (!inTauri() || !loaded) return;
@@ -342,6 +380,7 @@ export default function PetApp() {
         scale={settings.scale}
         reduceMotion={settings.reduceMotion}
         onOpenChat={requestChat}
+        onClickBozo={requestMenu}
         boundaryTick={voice.boundary + music.beat}
         bpm={state.name === 'dancing' ? music.bpm : null}
       />

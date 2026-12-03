@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Least-privilege set for Bozo's windows. Window geometry, the cursor watch, the Anthropic API key and every call that uses it stay in Rust and are reached through Bozo's own commands, which need no capability entry.",
-  "windows": ["pet", "chat", "settings"],
+  "windows": ["pet", "chat", "settings", "menu"],
   "permissions": [
     "core:default",
     "core:event:default",

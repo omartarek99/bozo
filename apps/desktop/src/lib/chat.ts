@@ -181,3 +181,26 @@ export const onVoiceStop = async (handler: () => void): Promise<UnlistenFn> =>
 
 export const openSettings = (): Promise<void> => safeInvoke('open_settings');
 export const closeSettings = (): Promise<void> => safeInvoke('close_settings');
+
+/* ------------------------------------------------------------ quick menu */
+
+export const openMenu = (): Promise<void> => safeInvoke('open_menu');
+export const closeMenu = (): Promise<void> => safeInvoke('close_menu');
+
+/**
+ * Ask from the quick menu: open the chat panel and hand it the question.
+ *
+ * The answer belongs in the panel rather than a speech bubble — it can show
+ * sources and be scrolled back through.
+ *
+ * The question is parked in Rust rather than broadcast, because on the very
+ * first open the panel is still mounting and would miss an event. It collects
+ * the question when it is ready instead.
+ */
+export async function askInChat(text: string): Promise<void> {
+  await safeInvoke('set_pending_ask', { text });
+  await openChat();
+}
+
+/** Collect a question left by the quick menu. Clears it. */
+export const takePendingAsk = (): Promise<string | null> => safeInvoke('take_pending_ask');

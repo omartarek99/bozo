@@ -81,6 +81,7 @@ pub fn run() {
         .manage(PetState::default())
         .manage(ChatState::default())
         .manage(audio::MusicState::default())
+        .manage(chat_window::PendingAsk::default())
         .invoke_handler(tauri::generate_handler![
             pet::set_hit_mask,
             pet::set_drag_lock,
@@ -95,6 +96,10 @@ pub fn run() {
             chat_window::open_chat,
             chat_window::close_chat,
             chat_window::is_chat_open,
+            chat_window::set_pending_ask,
+            chat_window::take_pending_ask,
+            chat_window::open_menu,
+            chat_window::close_menu,
             chat_window::open_settings,
             chat_window::close_settings,
             claude::send_message,
@@ -117,6 +122,9 @@ pub fn run() {
 
             tray::build(&handle)?;
             pet::spawn_cursor_watch(handle.clone());
+
+            // Built now, hidden, so a click on Bozo only has to show it.
+            let _ = chat_window::prepare_menu(&handle);
 
             if let Some(window) = app.get_webview_window(pet::PET_LABEL) {
                 // Start fully click-through. The frontend uploads a silhouette

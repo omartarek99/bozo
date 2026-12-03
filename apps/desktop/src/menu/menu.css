@@ -1,0 +1,196 @@
+/*
+ * The quick menu: Bozo's screen again, scaled down to a panel that appears
+ * beside him and gets out of the way quickly.
+ */
+
+@import '@fontsource/press-start-2p/400.css';
+@import '@fontsource/vt323/400.css';
+
+:root {
+  --screen: #15323c;
+  --screen-deep: #0f2630;
+  --outline: #0f1a22;
+  --teal: #5ddbc8;
+  --teal-dim: #2fb3a3;
+  --teal-dark: #1f8277;
+  --phosphor: #f8d44d;
+  --ink: #cfe3e5;
+  --muted: #7d9aa0;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+
+body {
+  font: 17px/1.35 VT323, ui-monospace, Consolas, monospace;
+  color: var(--ink);
+  -webkit-font-smoothing: none;
+  user-select: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.menu {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--screen);
+  /* Same hard bezel as his face, no border-radius anywhere. */
+  box-shadow:
+    inset 0 0 0 2px var(--teal-dim),
+    inset 0 0 0 4px var(--outline),
+    0 0 0 2px var(--outline);
+  overflow: hidden;
+}
+
+/* The CRT texture, as on every other surface Bozo owns. */
+.menu::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.18) 0px,
+    rgba(0, 0, 0, 0.18) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+/* ----------------------------------------------------------------- ask */
+
+.menu__ask {
+  display: flex;
+  gap: 6px;
+  padding: 10px;
+  border-bottom: 2px solid var(--teal-dark);
+  background: var(--screen-deep);
+}
+
+.menu__input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: var(--ink);
+  background: var(--screen);
+  border: 2px solid var(--teal-dim);
+  padding: 5px 7px;
+  user-select: text;
+}
+
+.menu__input::placeholder {
+  color: var(--muted);
+}
+
+.menu__input:focus-visible,
+.menu__item:focus-visible,
+.btn:focus-visible {
+  outline: 2px solid var(--phosphor);
+  outline-offset: 1px;
+}
+
+.btn {
+  font: inherit;
+  font-size: 15px;
+  color: var(--screen-deep);
+  background: var(--teal);
+  border: 2px solid var(--outline);
+  border-bottom-width: 5px;
+  padding: 3px 11px;
+  cursor: pointer;
+}
+
+.btn:active:not(:disabled) {
+  border-bottom-width: 2px;
+  transform: translateY(3px);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---------------------------------------------------------------- list */
+
+.menu__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--teal-dim) transparent;
+}
+
+.menu__item {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font: inherit;
+  text-align: left;
+  color: var(--teal);
+  background: transparent;
+  border: 2px solid transparent;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+
+.menu__item:hover,
+.menu__item:focus-visible {
+  background: var(--screen-deep);
+  border-color: var(--teal-dim);
+}
+
+.menu__label {
+  font-size: 18px;
+}
+
+.menu__hint {
+  font-size: 15px;
+  color: var(--muted);
+  flex: none;
+}
+
+.menu__item:hover .menu__hint {
+  color: var(--teal-dim);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn:active:not(:disabled) {
+    transform: none;
+  }
+  .menu::before {
+    display: none;
+  }
+}

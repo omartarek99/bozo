@@ -14,6 +14,7 @@ import {
   onVoiceState,
   openSettings,
   requestVoiceStop,
+  takePendingAsk,
   type ProviderSelection,
 } from '../lib/chat.ts';
 import { openExternal } from '../lib/links.ts';
@@ -109,6 +110,38 @@ export default function ChatApp() {
   useEffect(() => {
     if (ready) inputRef.current?.focus();
   }, [ready]);
+
+  // The chat remains mounted while hidden. Check for a question on reopening.
+  useEffect(() => {
+    if (!ready || !loaded || status !== 'idle') return;
+    const takeQuestion = () => {
+      void takePendingAsk()
+        .then((text) => {
+          if (text && text.trim().length > 0) send(text);
+        })
+        .catch(() => {});
+    };
+    takeQuestion();
+    window.addEventListener('focus', takeQuestion);
+    return () => window.removeEventListener('focus', takeQuestion);
+  }, [ready, loaded, status, send]);
+
+  useEffect(() => {
+    let focused = document.hasFocus();
+    const onFocus = () => { focused = true; };
+    const onBlur = () => {
+      if (focused) {
+        focused = false;
+        void closeChat().catch(() => {});
+      }
+    };
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
 
   // Speech happens in the pet window; this is how the panel learns about it.
   useEffect(() => {

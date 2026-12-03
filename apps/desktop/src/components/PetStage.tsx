@@ -21,6 +21,8 @@ interface Props {
   scale: number;
   reduceMotion: boolean;
   onOpenChat: () => void;
+  /** A plain click on Bozo: opens the quick menu. */
+  onClickBozo?: () => void;
   /**
    * Increments once per spoken word. Each change steps the talk animation on
    * a frame, so Bozo's mouth tracks the speech instead of looping on a timer
@@ -46,6 +48,7 @@ export function PetStage({
   scale,
   reduceMotion,
   onOpenChat,
+  onClickBozo,
   boundaryTick = 0,
   bpm = null,
 }: Props) {
@@ -223,8 +226,11 @@ export function PetStage({
 
   const onClick = useCallback(() => {
     if (dragRef.current?.moved) return;
+    // He reacts, and the menu opens: the click both feels like something and
+    // leads somewhere.
     send({ type: 'click' });
-  }, [send]);
+    onClickBozo?.();
+  }, [send, onClickBozo]);
 
   const onDoubleClick = useCallback(() => {
     send({ type: 'doubleClick' });
