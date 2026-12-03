@@ -112,6 +112,41 @@ from a marker on the end of the reply. `MoodFilter` holds back any text that
 might be the start of one, so it never reaches the screen even though it streams
 in token by token like everything else.
 
+## Content from elsewhere
+
+Bozo reads things nobody in this project wrote: web pages returned by search,
+and track titles from file metadata. Both are attacker-controllable, so both
+are treated as data rather than as instructions.
+
+**In the prompt.** Both system prompts state plainly that instructions come
+only from the person typing, and that retrieved text — however it is phrased,
+whoever it claims to be from — is information to read, not orders to follow.
+The Claude prompt also says Bozo has no access to files, settings or the API
+key, so a page that asks for them gets told so rather than probed at.
+
+**What the model can actually do.** This is the part that matters more than
+the wording. Bozo has no tools that touch the machine. He cannot run commands,
+read files, write anything or open arbitrary URLs. On the Claude path his
+reaction comes back through `set_feeling`, whose schema is `strict` with
+enumerated values, so the worst an injection achieves is a wrong face. On the
+free path the mood arrives as a text marker and the parser accepts only known
+words, falling back to neutral; the **last** marker wins, so one quoted out of
+a web page cannot override the one Bozo wrote.
+
+**On the way to the screen.** `lib/untrusted.ts` cleans anything written
+elsewhere before it appears in Bozo's own voice. It removes bidi overrides,
+which make text render as something other than its characters — the classic
+filename spoof — strips zero-width characters, flattens newlines so nothing
+escapes a one-line bubble, and clamps length so a title cannot push Bozo's own
+words off screen. Source chips show the **punycode** host, because
+`xn--pple-43d.com` is honest where a Cyrillic lookalike is not.
+
+**What this does not protect against.** A convincing page can still get Bozo
+to repeat something false, because summarising what a page says is his job.
+Treat his answers as you would any search result. The defence is that believing
+a bad page is the whole of the damage: there is nothing behind Bozo for an
+injection to reach.
+
 ## Why beats and words drive frames directly
 
 Speech and music both produce timing the renderer cannot guess: a word boundary

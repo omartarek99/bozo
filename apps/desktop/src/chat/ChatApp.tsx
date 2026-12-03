@@ -18,18 +18,12 @@ import {
   type ProviderSelection,
 } from '../lib/chat.ts';
 import { openExternal } from '../lib/links.ts';
+import { cleanUntrusted, displayHost } from '../lib/untrusted.ts';
 import type { Source } from '../lib/history.ts';
 import { useSettings } from '../stores/settings.ts';
 import { Onboarding } from './Onboarding.tsx';
 import { useChat } from './useChat.ts';
 
-function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '');
-  } catch {
-    return url;
-  }
-}
 
 function SourceChips({ sources }: { sources: Source[] }) {
   if (sources.length === 0) return null;
@@ -40,10 +34,10 @@ function SourceChips({ sources }: { sources: Source[] }) {
           <button
             type="button"
             className="chip"
-            title={`${source.title} — ${source.url}`}
+            title={`${cleanUntrusted(source.title, { limit: 90 })} — ${source.url}`}
             onClick={() => void openExternal(source.url)}
           >
-            {hostOf(source.url)}
+            {displayHost(source.url) || 'source'}
           </button>
         </li>
       ))}

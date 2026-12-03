@@ -45,6 +45,7 @@ body,
 
 .bozo-canvas {
   display: block;
+  flex-shrink: 0;
   image-rendering: pixelated;
   cursor: grab;
   /* Transparent pixels are handled by the OS-level click-through, but this

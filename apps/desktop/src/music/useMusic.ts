@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 
 import { safeInvoke } from '../lib/bridge.ts';
+import { cleanUntrusted } from '../lib/untrusted.ts';
 import type { BozoEvent } from '../fsm/types.ts';
 
 export interface MusicLevel {
@@ -120,10 +121,13 @@ export function useMusic(
 
     track(
       listen<NowPlaying>('bozo://music/track', (event) => {
-        const { title, artist } = event.payload;
-        if (!title.trim()) return;
+        // Metadata anyone can write, shown in Bozo's own voice — so it is
+        // cleaned before it gets there.
+        const title = cleanUntrusted(event.payload.title, { limit: 70 });
+        const artist = cleanUntrusted(event.payload.artist, { limit: 50 });
+        if (!title) return;
         setTrackBubble(
-          artist.trim()
+          artist
             ? `♪ Ooh, ${title} by ${artist}! Beep-boop!`
             : `♪ Ooh, ${title}! Beep-boop!`,
         );

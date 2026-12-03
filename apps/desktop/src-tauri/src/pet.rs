@@ -230,8 +230,11 @@ pub fn restore_position<R: Runtime>(app: AppHandle<R>, x: i32, y: i32) -> Result
         return Ok(false);
     }
 
+    // A larger window must still fit above the taskbar when restoring an
+    // older saved position, while preserving positions that already fit.
+    let bottom_limit = (area.bottom() - size.height as i32).max(area.y);
     window
-        .set_position(PhysicalPosition::new(x, y))
+        .set_position(PhysicalPosition::new(x, y.min(bottom_limit)))
         .map_err(|e| e.to_string())?;
     Ok(true)
 }
