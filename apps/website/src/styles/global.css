@@ -615,3 +615,54 @@ html { scroll-padding-top: 76px; }
   .nav__brand img { width: 24px; height: 24px; }
   .nav__links .nav__hide-sm { display: inline; }
 }
+
+/* ------------------------------------------------------------------- faq */
+
+/*
+ * §6.2 section 6. Disclosures rather than five open blocks: the answers are
+ * long enough to bury the footer, and most visitors want only one of them.
+ */
+.faq {
+  max-width: 62ch;
+}
+
+.faq details {
+  border-bottom: 2px solid rgba(47, 179, 163, 0.25);
+}
+
+.faq summary {
+  font-family: var(--display);
+  font-size: clamp(11px, 2.2vw, 12px);
+  line-height: 1.6;
+  color: var(--teal);
+  padding: 16px 0;
+  cursor: pointer;
+  /* Replace the default triangle with a pixel-era marker. */
+  list-style: none;
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq summary::before {
+  content: '+';
+  color: var(--phosphor);
+  flex: none;
+}
+
+.faq details[open] summary::before {
+  content: '\2212';
+}
+
+.faq summary:hover {
+  color: var(--phosphor);
+}
+
+.faq details > :not(summary) {
+  margin: 0 0 16px;
+  padding-left: 22px;
+}

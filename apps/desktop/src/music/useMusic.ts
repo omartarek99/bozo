@@ -6,7 +6,7 @@
  * throttled — they are the thing Bozo dances to.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 
 import { safeInvoke } from '../lib/bridge.ts';
@@ -38,8 +38,6 @@ export const startMusic = (sensitivity: number): Promise<void> =>
   safeInvoke('start_music', { sensitivity });
 
 export const stopMusic = (): Promise<void> => safeInvoke('stop_music');
-
-export const musicRunning = (): Promise<boolean> => safeInvoke('music_running');
 
 export const audioOutputName = (): Promise<string | null> => safeInvoke('audio_output_name');
 
@@ -100,7 +98,7 @@ export function useMusic(
     track(
       listen<MusicLevel>('bozo://music/level', (event) => {
         const level = event.payload;
-        const intensity = Math.min(1, Math.max(0, level.rms / FULL_TILT_RMS));
+        const intensity = intensityOf(level.rms);
 
         if (level.music && !wasMusic.current) {
           wasMusic.current = true;

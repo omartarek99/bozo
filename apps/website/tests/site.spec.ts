@@ -101,7 +101,14 @@ for (const width of [360, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('./');
     await expect(page.getByRole('group', { name: 'Faces' }).getByRole('button', { name: 'happy', exact: true })).toBeAttached();
-    await expect(page.locator('#faq, a[href="#faq"]')).toHaveCount(0);
+    // §6.2 section 6, and §6.1's nav link to it. Each answer is a disclosure
+    // so the section stays short until someone wants the detail.
+    await expect(page.locator('a[href="#faq"]')).toHaveCount(1);
+    await expect(page.locator('#faq details')).toHaveCount(5);
+    const smartScreen = page.locator('#faq summary', { hasText: 'protected my PC' });
+    await expect(smartScreen).toBeVisible();
+    await smartScreen.click();
+    await expect(page.getByText('Run anyway')).toBeVisible();
     const dimensions = await page.evaluate(() => ({
       width: document.documentElement.scrollWidth,
       scales: Array.from(document.querySelectorAll('canvas'), canvas => canvas.getBoundingClientRect().width / 48),

@@ -64,6 +64,47 @@ const features = [
   },
 ] as const;
 
+
+// §6.2 section 6. The answers are the real ones, including the awkward one
+// about SmartScreen — a download page that hides that is worse than useless
+// when the warning actually appears.
+const faqs = [
+  {
+    q: 'Is it free?',
+    a: `The app is free. How he thinks is up to you: run a model on your own
+      computer with Ollama and the whole thing costs nothing at all, or paste an
+      Anthropic API key and pay Anthropic directly for what you use. There is no
+      account and nothing to subscribe to.`,
+  },
+  {
+    q: 'Is my data private?',
+    a: `With a local model, nothing leaves your computer. With Claude, only your
+      message and the recent conversation go to Anthropic on your own key. He
+      listens to your speakers and never your microphone, and that audio becomes a
+      loudness number and is discarded. No telemetry, no analytics.`,
+  },
+  {
+    q: 'Windows says it protected my PC. Is that bad?',
+    a: `It means the installer is not code-signed &mdash; a certificate costs a few
+      hundred pounds a year and this is a free app. Click <strong>More info</strong>,
+      then <strong>Run anyway</strong>. The file is the one built by GitHub Actions
+      straight from the public source.`,
+  },
+  {
+    q: 'Which versions of Windows?',
+    a: `Windows 10 version 1809 or later, and Windows 11, 64-bit. He uses WebView2,
+      which is already on Windows 11; on older Windows the installer fetches it.
+      macOS and Linux are not supported yet.`,
+  },
+  {
+    q: 'How do I uninstall him?',
+    a: `Settings &rarr; Apps &rarr; Installed apps &rarr; Bozo &rarr; Uninstall, like
+      anything else. He installs per-user, so no admin password either way. His
+      settings and chat history live in your own AppData folder and can be deleted
+      alongside.`,
+  },
+];
+
 ---
 
 <Base>
@@ -77,6 +118,7 @@ const features = [
       <nav aria-label="Main">
         <ul class="nav__links">
           <li><a href="#features" class="nav__hide-sm">Features</a></li>
+          <li><a href="#faq" class="nav__hide-sm">FAQ</a></li>
           {REPO_URL && <li><a href={REPO_URL}>GitHub</a></li>}
           <li>
             <a class="btn btn--small" href={downloadUrl ?? '#download'} data-download>Download</a>
@@ -219,6 +261,23 @@ const features = [
               <div class="chips" role="group" aria-labelledby="toy-faces" data-toy-faces></div>
             </div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------- faq -->
+    <section class="section" id="faq">
+      <div class="wrap">
+        <h2 class="section__title">Questions</h2>
+        <div class="faq">
+          {
+            faqs.map((item) => (
+              <details>
+                <summary>{item.q}</summary>
+                <p set:html={item.a} />
+              </details>
+            ))
+          }
         </div>
       </div>
     </section>
