@@ -108,7 +108,7 @@ for (const width of [360, 1920]) {
     const smartScreen = page.locator('#faq summary', { hasText: 'protected my PC' });
     await expect(smartScreen).toBeVisible();
     await smartScreen.click();
-    await expect(page.getByText('Run anyway')).toBeVisible();
+    await expect(page.getByText(/compare its SHA-256 checksum/i)).toBeVisible();
     const dimensions = await page.evaluate(() => ({
       width: document.documentElement.scrollWidth,
       scales: Array.from(document.querySelectorAll('canvas'), canvas => canvas.getBoundingClientRect().width / 48),
