@@ -1,11 +1,5 @@
-//! The pet window: placement, per-pixel click-through, dragging and falling.
-//!
-//! The window is transparent and always on top, so by default it would swallow
-//! every click across its whole rectangle. Instead the frontend uploads the
-//! silhouette of the frame currently on screen, a background thread watches the
-//! cursor, and `set_ignore_cursor_events` is toggled as it crosses Bozo's
-//! opaque pixels. Only Bozo himself catches the mouse; everything else clicks
-//! through to whatever is underneath.
+//! The pet window follows the rendered canvas bounds. Transparent space
+//! above and beside the canvas passes clicks to the desktop.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -26,44 +20,23 @@ const CURSOR_POLL: Duration = Duration::from_millis(16);
 /// sampled: the frontend only needs them to make Bozo glance at the pointer.
 const CURSOR_EVENT_INTERVAL: Duration = Duration::from_millis(100);
 
-/// The silhouette of the sprite frame currently on screen.
-#[derive(Default)]
-pub struct HitMask {
-    /// Sprite-space size, normally 48x48.
-    pub width: u32,
-    pub height: u32,
-    /// Integer scale the sprite is drawn at (2, 3 or 4).
-    pub scale: f64,
-    /// Top-left of the sprite inside the webview, in CSS pixels.
-    pub origin_x: f64,
-    pub origin_y: f64,
-    /// One byte per sprite pixel, row-major. Non-zero means opaque.
-    pub bits: Vec<u8>,
+/// Canvas edges relative to the webview, independent of OS DPI and webview zoom.
+#[derive(Default, serde::Deserialize)]
+pub struct PetBounds {
+    left: f64,
+    top: f64,
+    right: f64,
+    bottom: f64,
 }
 
-impl HitMask {
-    /// Is this point, in webview CSS pixels, on an opaque pixel of Bozo?
-    fn hit(&self, css_x: f64, css_y: f64) -> bool {
-        if self.bits.is_empty() || self.scale <= 0.0 {
-            return false;
-        }
-        let sx = ((css_x - self.origin_x) / self.scale).floor();
-        let sy = ((css_y - self.origin_y) / self.scale).floor();
-        if sx < 0.0 || sy < 0.0 {
-            return false;
-        }
-        let (sx, sy) = (sx as u32, sy as u32);
-        if sx >= self.width || sy >= self.height {
-            return false;
-        }
-        self.bits
-            .get((sy * self.width + sx) as usize)
-            .is_some_and(|b| *b != 0)
+impl PetBounds {
+    fn hit(&self, x: f64, y: f64) -> bool {
+        x >= self.left && x < self.right && y >= self.top && y < self.bottom
     }
 }
 
 pub struct PetState {
-    pub mask: Mutex<HitMask>,
+    pub bounds: Mutex<PetBounds>,
     /// While dragging, the window must keep receiving the mouse even when the
     /// cursor slips off Bozo's pixels, or the drag would break mid-gesture.
     pub drag_lock: AtomicBool,
@@ -75,7 +48,7 @@ pub struct PetState {
 impl Default for PetState {
     fn default() -> Self {
         Self {
-            mask: Mutex::new(HitMask::default()),
+            bounds: Mutex::new(PetBounds::default()),
             drag_lock: AtomicBool::new(false),
             ignoring: AtomicBool::new(false),
             hidden: AtomicBool::new(false),
@@ -88,7 +61,7 @@ pub struct CursorEvent {
     /// Cursor position relative to the window, in CSS pixels.
     pub x: f64,
     pub y: f64,
-    /// True when the cursor is over Bozo's opaque pixels.
+    /// True when the cursor is inside Bozo's canvas.
     pub over: bool,
     /// True when the cursor is anywhere inside the window rectangle.
     pub inside: bool,
@@ -96,38 +69,9 @@ pub struct CursorEvent {
 
 /* ------------------------------------------------------------------ commands */
 
-/// Upload the silhouette of the frame now on screen.
-///
-/// The frontend calls this whenever the animation frame changes — roughly ten
-/// times a second — so the hit test always matches what the user can see.
 #[tauri::command]
-pub fn set_hit_mask(
-    state: State<'_, PetState>,
-    bits: Vec<u8>,
-    width: u32,
-    height: u32,
-    scale: f64,
-    origin_x: f64,
-    origin_y: f64,
-) -> Result<(), String> {
-    if bits.len() != (width as usize) * (height as usize) {
-        return Err(format!(
-            "hit mask is {} bytes but {}x{} needs {}",
-            bits.len(),
-            width,
-            height,
-            width as usize * height as usize
-        ));
-    }
-    let mut mask = state.mask.lock().map_err(|e| e.to_string())?;
-    *mask = HitMask {
-        width,
-        height,
-        scale,
-        origin_x,
-        origin_y,
-        bits,
-    };
+pub fn set_pet_bounds(state: State<'_, PetState>, bounds: PetBounds) -> Result<(), String> {
+    *state.bounds.lock().map_err(|e| e.to_string())? = bounds;
     Ok(())
 }
 
@@ -355,8 +299,8 @@ pub fn spawn_cursor_watch<R: Runtime>(app: AppHandle<R>) {
                 continue;
             };
             let (Ok(position), Ok(size), Ok(dpi)) = (
-                window.outer_position(),
-                window.outer_size(),
+                window.inner_position(),
+                window.inner_size(),
                 window.scale_factor(),
             ) else {
                 continue;
@@ -377,16 +321,23 @@ pub fn spawn_cursor_watch<R: Runtime>(app: AppHandle<R>) {
                 false
             } else {
                 state
-                    .mask
+                    .bounds
                     .lock()
-                    .map(|m| m.hit(css_x, css_y))
+                    .map(|bounds| {
+                        bounds.hit(
+                            f64::from(cx - position.x) / f64::from(size.width),
+                            f64::from(cy - position.y) / f64::from(size.height),
+                        )
+                    })
                     .unwrap_or(false)
             };
 
             // Ignore the cursor everywhere except on Bozo himself.
             let should_ignore = !over;
-            if state.ignoring.swap(should_ignore, Ordering::Relaxed) != should_ignore {
-                let _ = window.set_ignore_cursor_events(should_ignore);
+            if state.ignoring.load(Ordering::Relaxed) != should_ignore
+                && window.set_ignore_cursor_events(should_ignore).is_ok()
+            {
+                state.ignoring.store(should_ignore, Ordering::Relaxed);
             }
 
             // Throttled position updates, so Bozo can look toward the pointer.
@@ -411,67 +362,33 @@ pub fn spawn_cursor_watch<R: Runtime>(app: AppHandle<R>) {
 
 #[cfg(test)]
 mod tests {
-    use super::HitMask;
+    use super::PetBounds;
 
-    /// A 4x4 sprite with a 2x2 opaque block at (1,1)..(2,2).
-    fn mask(scale: f64, origin: (f64, f64)) -> HitMask {
-        let mut bits = vec![0u8; 16];
-        for y in 1..3 {
-            for x in 1..3 {
-                bits[y * 4 + x] = 1;
+    #[test]
+    fn full_body_including_feet_at_every_sprite_size_and_dpi() {
+        for scale in [2.0, 3.0, 4.0] {
+            let side = 48.0 * scale;
+            let bounds = PetBounds {
+                left: (240.0 - side) / 480.0,
+                top: (320.0 - side) / 320.0,
+                right: (240.0 + side) / 480.0,
+                bottom: 1.0,
+            };
+            for dpi in [1.0, 1.25, 1.5, 2.0] {
+                let height = 320.0 * dpi;
+                for row in 0..(side * dpi) as usize {
+                    assert!(bounds.hit(0.5, (height - 1.0 - row as f64) / height));
+                }
+                assert!(!bounds.hit(0.5, (height - side * dpi - 1.0) / height));
+                assert!(!bounds.hit(0.5, 1.0));
+                assert!(!bounds.hit(0.0, 0.99));
+                assert!(!bounds.hit(1.0, 0.99));
             }
         }
-        HitMask {
-            width: 4,
-            height: 4,
-            scale,
-            origin_x: origin.0,
-            origin_y: origin.1,
-            bits,
-        }
     }
 
     #[test]
-    fn hits_only_opaque_pixels() {
-        let m = mask(1.0, (0.0, 0.0));
-        assert!(m.hit(1.0, 1.0));
-        assert!(m.hit(2.9, 2.9));
-        assert!(!m.hit(0.0, 0.0));
-        assert!(!m.hit(3.0, 3.0));
-    }
-
-    #[test]
-    fn accounts_for_integer_scale() {
-        let m = mask(3.0, (0.0, 0.0));
-        // Sprite pixel (1,1) covers CSS 3..6.
-        assert!(!m.hit(2.9, 2.9));
-        assert!(m.hit(3.0, 3.0));
-        assert!(m.hit(8.9, 8.9));
-        assert!(!m.hit(9.0, 9.0));
-    }
-
-    #[test]
-    fn accounts_for_sprite_origin() {
-        let m = mask(2.0, (10.0, 20.0));
-        assert!(m.hit(12.0, 22.0));
-        assert!(!m.hit(10.0, 20.0));
-        // Left of the origin must not wrap onto the far side of the sprite.
-        assert!(!m.hit(9.0, 22.0));
-        assert!(!m.hit(12.0, 19.0));
-    }
-
-    #[test]
-    fn outside_the_sprite_never_hits() {
-        let m = mask(1.0, (0.0, 0.0));
-        assert!(!m.hit(-1.0, -1.0));
-        assert!(!m.hit(100.0, 2.0));
-        assert!(!m.hit(2.0, 100.0));
-    }
-
-    #[test]
-    fn an_empty_mask_never_hits() {
-        let m = HitMask::default();
-        assert!(!m.hit(0.0, 0.0));
-        assert!(!m.hit(5.0, 5.0));
+    fn no_clicks_before_the_canvas_is_measured() {
+        assert!(!PetBounds::default().hit(0.0, 0.0));
     }
 }

@@ -651,8 +651,18 @@ pub fn default_provider() -> ProviderConfig {
     ProviderConfig {
         kind: "openai-compatible".into(),
         base_url: Some(DEFAULT_ENDPOINT.into()),
+        web_search: false,
         model: None,
     }
+}
+
+// Do not send credentials saved for a hosted service to local Ollama.
+fn endpoint_key(base_url: &str) -> Option<String> {
+    let url = reqwest::Url::parse(base_url).ok()?;
+    if matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]")) {
+        return None;
+    }
+    secrets::load(Slot::OpenAiCompatible).ok()
 }
 
 /// Ollama's OpenAI-compatible endpoint, the zero-setup free default.
@@ -684,7 +694,7 @@ async fn send_via_endpoint<R: Runtime>(
     };
 
     // A local runner needs no key; a free cloud tier does.
-    let key = secrets::load(Slot::OpenAiCompatible).ok();
+    let key = endpoint_key(&base_url);
 
     let _ = app.emit("bozo://chat/start", ());
 
@@ -692,9 +702,19 @@ async fn send_via_endpoint<R: Runtime>(
         base_url: &base_url,
         key: key.as_deref(),
         model: &model,
+        web_search: provider.web_search,
     };
 
-    match openai::stream_turn(&app, &client, &target, &messages, &today, &cancel).await {
+    // Stop must also interrupt a pending search or a cold model load.
+    let result = tokio::select! {
+        result = openai::stream_turn(&app, &client, &target, &messages, &today, &cancel) => result,
+        _ = async {
+            while !cancel.load(Ordering::Relaxed) {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        } => Err(ChatError::cancelled()),
+    };
+    match result {
         Ok((text, _feeling)) => {
             // Stored as a plain text block, so the history still replays if the
             // user later switches back to the Anthropic path.
@@ -714,6 +734,41 @@ async fn send_via_endpoint<R: Runtime>(
     Ok(())
 }
 
+/// A user-initiated download. The webview cannot choose a host, a model,
+/// or a command to execute. Ollama owns the download and verifies its layers.
+#[tauri::command]
+pub async fn install_local_model() -> Result<String, ChatError> {
+    const MODEL: &str = "qwen2.5:1.5b";
+    let failed = || {
+        ChatError::api(
+            "Ollama couldn't download the model. Check your internet connection and free space."
+                .into(),
+        )
+    };
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(5))
+        .timeout(Duration::from_secs(1800))
+        .build()
+        .map_err(|_| failed())?;
+    let result = client
+        .post("http://127.0.0.1:11434/api/pull")
+        .json(&json!({ "model": MODEL, "stream": false }))
+        .send()
+        .await
+        .map_err(|_| ChatError::endpoint_unreachable(DEFAULT_ENDPOINT))?
+        .error_for_status()
+        .map_err(|_| failed())?
+        .json::<Value>()
+        .await
+        .map_err(|_| failed())?;
+    if result["status"] != "success" {
+        return Err(failed());
+    }
+    Ok(MODEL.into())
+}
+
 /// What models an endpoint offers, for the onboarding picker.
 #[tauri::command]
 pub async fn list_endpoint_models<R: Runtime>(
@@ -725,7 +780,7 @@ pub async fn list_endpoint_models<R: Runtime>(
         state.client()
     };
     let base_url = base_url.unwrap_or_else(|| DEFAULT_ENDPOINT.to_string());
-    let key = secrets::load(Slot::OpenAiCompatible).ok();
+    let key = endpoint_key(&base_url);
     openai::list_models(&client, &base_url, key.as_deref()).await
 }
 

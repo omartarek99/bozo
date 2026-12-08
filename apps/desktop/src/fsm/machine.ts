@@ -213,6 +213,8 @@ function startIdleAction(state: BozoState, now: number, rng: Rng, config: BozoCo
 /* ------------------------------------------------------------- the reducer */
 
 export interface ReduceOptions {
+  /** Time of a non-tick event, on the same monotonic clock as ticks. */
+  now?: number;
   config?: BozoConfig;
   rng?: Rng;
 }
@@ -224,7 +226,7 @@ export function reduce(
 ): BozoState {
   const config = options.config ?? DEFAULT_CONFIG;
   const rng = options.rng ?? Math.random;
-  const now = event.type === 'tick' ? event.now : state.enteredAt;
+  const now = event.type === 'tick' ? event.now : (options.now ?? state.enteredAt);
 
   /* Rank 1 — visibility. Beats everything. */
   if (event.type === 'hide') {
@@ -280,6 +282,7 @@ export function reduce(
       nextDecisionAt: now + 120_000,
     });
   }
+  if (event.type === 'speechEnd' && state.name !== 'talking') return state;
   if (event.type === 'replyEnd' || event.type === 'speechEnd') {
     return toIdle(state, now, rng, config);
   }
@@ -305,6 +308,7 @@ export function reduce(
 
   /* Rank 4 — music. Never overrides an active conversation. */
   if (event.type === 'musicStart') {
+    if (state.name === 'reacting' && state.bubble) return state;
     if (!config.musicEnabled) return state;
     if (state.name === 'thinking' || state.name === 'talking') return state;
     return enter(state, now, {
@@ -335,7 +339,7 @@ export function reduce(
   /* Rank 5 — pointer and clicks. */
   if (event.type === 'click') {
     if (state.name === 'dragged') return state;
-    return react(state, now, 'jump', 'happy', 700, pick(CLICK_LINES, rng));
+    return react(state, now, 'jump', 'happy', 4_000, pick(CLICK_LINES, rng));
   }
   if (event.type === 'doubleClick') {
     // Opening the chat window is the caller's job; the machine just gets ready.
@@ -386,6 +390,10 @@ export function reduce(
 
   /* Rank 7 — an animation finished. */
   if (event.type === 'animationDone') {
+    // A short jump can finish well before the line has been read.
+    if (state.name === 'reacting' && state.bubble && now < state.nextDecisionAt) {
+      return { ...state, animation: 'idle' };
+    }
     if (state.name === 'reacting' || state.name === 'greeting') {
       return toIdle(state, now, rng, config);
     }

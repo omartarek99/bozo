@@ -11,6 +11,7 @@ mod claude;
 mod media;
 mod openai;
 mod pet;
+mod search;
 mod secrets;
 mod sys;
 mod tray;
@@ -83,7 +84,7 @@ pub fn run() {
         .manage(audio::MusicState::default())
         .manage(chat_window::PendingAsk::default())
         .invoke_handler(tauri::generate_handler![
-            pet::set_hit_mask,
+            pet::set_pet_bounds,
             pet::set_drag_lock,
             pet::move_pet_by,
             pet::pet_position,
@@ -111,6 +112,7 @@ pub fn run() {
             claude::test_api_key,
             claude::available_models,
             claude::list_endpoint_models,
+            claude::install_local_model,
             audio::start_music,
             audio::stop_music,
             audio::music_running,

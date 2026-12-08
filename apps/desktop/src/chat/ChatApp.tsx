@@ -29,7 +29,7 @@ function SourceChips({ sources }: { sources: Source[] }) {
   if (sources.length === 0) return null;
   return (
     <ul className="chips">
-      {sources.map((source) => (
+      {sources.map((source, index) => (
         <li key={source.url}>
           <button
             type="button"
@@ -37,7 +37,7 @@ function SourceChips({ sources }: { sources: Source[] }) {
             title={`${cleanUntrusted(source.title, { limit: 90 })} — ${source.url}`}
             onClick={() => void openExternal(source.url)}
           >
-            {displayHost(source.url) || 'source'}
+            [{index + 1}] {displayHost(source.url) || 'source'}
           </button>
         </li>
       ))}
@@ -150,16 +150,17 @@ export default function ChatApp() {
     };
   }, []);
 
-  const submit = useCallback(() => {
-    if (draft.trim().length === 0) return;
-    send(draft);
+  const submit = useCallback((webSearch = false) => {
+    if (!loaded || status !== 'idle' || draft.trim().length === 0) return;
+    send(draft, webSearch);
     setDraft('');
-  }, [draft, send]);
+    inputRef.current?.focus();
+  }, [draft, loaded, send, status]);
 
   const onKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
       // Enter sends; Shift+Enter makes a new line.
-      if (event.key === 'Enter' && !event.shiftKey) {
+      if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
         event.preventDefault();
         submit();
       }
@@ -180,6 +181,8 @@ export default function ChatApp() {
   }
 
   const busy = status !== 'idle';
+  const canSearch = provider.kind === 'openai-compatible';
+  const canSend = loaded && !busy && draft.trim().length > 0;
 
   return (
     <main className="panel">
@@ -222,7 +225,11 @@ export default function ChatApp() {
 
       <div className="panel__log" ref={logRef} role="log" aria-live="polite" aria-label="Conversation">
         {loaded && messages.length === 0 && !streaming && (
-          <p className="empty">Ask me anything. I can search the web if I need to.</p>
+          <p className="empty">
+            {canSearch
+              ? 'Send a message to chat, or choose Web search for an answer with sources.'
+              : 'Ask me anything. I can search the web if I need to.'}
+          </p>
         )}
 
         {messages.map((message, index) => (
@@ -274,6 +281,9 @@ export default function ChatApp() {
         <label className="sr-only" htmlFor="chat-input">
           Message Bozo
         </label>
+        {canSearch && (
+          <span className="composer__privacy">Web search shares this question with Purili.</span>
+        )}
         <textarea
           id="chat-input"
           ref={inputRef}
@@ -284,6 +294,17 @@ export default function ChatApp() {
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={onKeyDown}
         />
+        {canSearch && !busy && (
+          <button
+            type="button"
+            className="btn btn--quiet composer__search"
+            onClick={() => submit(true)}
+            title="Send only this question to Purili for web results"
+            disabled={!canSend}
+          >
+            Web search
+          </button>
+        )}
         {busy ? (
           <button type="button" className="btn btn--stop" onClick={stop}>
             Stop
@@ -297,7 +318,7 @@ export default function ChatApp() {
             Stop
           </button>
         ) : (
-          <button type="submit" className="btn" disabled={draft.trim().length === 0}>
+          <button type="submit" className="btn" disabled={!canSend}>
             Send
           </button>
         )}

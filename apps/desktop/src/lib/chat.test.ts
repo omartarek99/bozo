@@ -1,6 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { chatErrorMessage } from './chat.ts';
+import { chatErrorMessage, sendMessage } from './chat.ts';
+import { safeInvoke } from './bridge.ts';
+
+vi.mock('./bridge.ts', () => ({ safeInvoke: vi.fn().mockResolvedValue(undefined) }));
+
+it('only requests a web lookup on the explicitly selected turn', async () => {
+  const provider = { kind: 'openai-compatible', model: 'example', baseUrl: null } as const;
+  await sendMessage([], null, provider);
+  await sendMessage([], null, provider, true);
+  await sendMessage([], null, provider);
+  const requests = vi.mocked(safeInvoke).mock.calls.map(([, args]) => args?.provider);
+  expect(requests).toEqual([false, true, false].map((webSearch) => ({ ...provider, webSearch })));
+});
 
 describe('chatErrorMessage', () => {
   it("uses Bozo's own wording when the rejection came from him", () => {

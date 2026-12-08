@@ -43,7 +43,7 @@ export function useBozo(config: BozoConfig = DEFAULT_CONFIG): UseBozo {
   const [visible, setVisible] = useState<BozoState>(stateRef.current);
 
   const send = useCallback((event: BozoEvent) => {
-    const next = reduce(stateRef.current, event, { config: configRef.current });
+    const next = reduce(stateRef.current, event, { config: configRef.current, now: performance.now() });
     if (next === stateRef.current) return;
     const changed = visiblyDifferent(stateRef.current, next);
     stateRef.current = next;

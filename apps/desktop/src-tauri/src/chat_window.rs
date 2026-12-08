@@ -15,8 +15,8 @@ use crate::sys;
 pub const CHAT_LABEL: &str = "chat";
 
 /// §5.3: "about 340x420".
-const CHAT_W: f64 = 340.0;
-const CHAT_H: f64 = 420.0;
+const CHAT_W: f64 = 390.0;
+const CHAT_H: f64 = 460.0;
 /// Gap between Bozo and the panel.
 const GAP: i32 = 12;
 

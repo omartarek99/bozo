@@ -36,7 +36,7 @@ whether one exists, and its last four characters.
 │  ┌───────────┐ ┌───────────┐ ┌──────────┐ ┌─────────┐ ┌──────────────────┐  │
 │  │ pet.rs    │ │ claude.rs │ │ audio.rs │ │ beat.rs │ │ secrets.rs       │  │
 │  │ geometry, │ │ openai.rs │ │ WASAPI   │ │ onsets, │ │ Credential Mgr,  │  │
-│  │ hit mask, │ │ streaming │ │ loopback │ │ tempo   │ │ two key slots    │  │
+│  │ bounds,   │ │ streaming │ │ loopback │ │ tempo   │ │ two key slots    │  │
 │  │ drag/fall │ │ SSE       │ │ capture  │ │ (pure)  │ │                  │  │
 │  └───────────┘ └───────────┘ └──────────┘ └─────────┘ └──────────────────┘  │
 │  sys.rs (Win32) · media.rs (now playing) · tray.rs · chat_window.rs         │
@@ -62,21 +62,11 @@ diffable in git and recolouring is one file.
 
 ## Why click-through works the way it does
 
-A transparent always-on-top window swallows every click across its rectangle.
-Bozo must catch the mouse on his own pixels and let everything else through.
-
-The obvious design — ask the webview on every mouse move — puts an IPC round
-trip on the hot path. Instead:
-
-1. The frontend draws a frame and asks the player for its silhouette.
-2. It uploads that mask to Rust **when the frame changes**, about ten times a
-   second, with the sprite's origin and scale.
-3. A Rust thread samples the cursor at 60 Hz, tests the mask in sprite space,
-   and toggles `set_ignore_cursor_events`.
-
-The cursor never crosses the boundary. Placement uses the monitor **work area**
-rather than its bounds, which is what makes a taskbar on any edge, auto-hidden,
-or on a second monitor work with no special cases.
+PetStage observes the rendered canvas and sends its edges as fractions of the
+webview. Rust compares those bounds with the cursor in client coordinates at
+60 Hz. This covers the entire bot at different Windows display scales and
+browser zoom levels. Clicks outside the canvas pass through. During a drag,
+pointer capture keeps Bozo interactive until release.
 
 ## Why the behaviour machine is a pure function
 
@@ -96,9 +86,15 @@ honoured whatever Bozo is doing.
 | | `claude.rs` | `openai.rs` |
 |---|---|---|
 | Cost | Billed per message | Free on a local model |
-| Web search | `web_search_20260318`, 3 per message | None |
+| Web search | `web_search_20260318`, 3 per message | One explicit Purili search per request |
 | Emotion | `set_feeling`, a strict tool call | `[mood:… action:…]`, filtered out of the stream |
 | Key | Credential Manager | None locally |
+
+The Web search button marks a single turn. Rust extracts only the last user
+message, sends it to the fixed Purili search endpoint without credentials, and
+keeps at most four unique HTTP(S) results. The model receives bounded snippets
+as untrusted data in the current user turn. Only source titles and links are
+saved alongside the reply. A failed lookup returns a visible error.
 
 Two API details are load-bearing and were checked against live docs rather than
 recalled. Each `web_search_result` carries an `encrypted_content` blob that must

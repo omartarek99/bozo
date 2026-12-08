@@ -348,6 +348,22 @@ describe('idle behaviour (§5.2)', () => {
     expect(s.name).toBe('idle');
   });
 
+  it('keeps a late click readable for four seconds after the jump finishes', () => {
+    const clicked = reduce(stateNamed('idle'), { type: 'click' }, { ...opts(), now: 91_000 });
+    const landed = reduce(clicked, { type: 'animationDone' }, { now: 91_520 });
+    expect(landed.animation).toBe('idle');
+    expect(landed.bubble).toBeTruthy();
+    const music = reduce(landed, { type: 'musicStart', intensity: 1 }, { now: 92_000 });
+    expect(reduce(music, { type: 'tick', now: 94_999 }).bubble).toBe(clicked.bubble);
+    expect(reduce(music, { type: 'tick', now: 95_000 }).bubble).toBeNull();
+  });
+
+  it('restarts the reading time on the next click', () => {
+    const first = reduce(stateNamed('idle'), { type: 'click' }, { now: 2_000 });
+    const next = reduce(first, { type: 'click' }, { now: 5_500 });
+    expect(reduce(next, { type: 'tick', now: 9_499 }).bubble).toBeTruthy();
+  });
+
   it('a click makes Bozo jump and say something short', () => {
     const s = reduce(stateNamed('idle'), { type: 'click' }, opts());
     expect(s.animation).toBe('jump');

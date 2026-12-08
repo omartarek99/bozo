@@ -1,16 +1,13 @@
 /**
  * First run: choosing what Bozo thinks with (§5.7).
  *
- * Two routes. Claude costs money per message but can search the web. An
- * OpenAI-compatible endpoint — Ollama on this computer, or a free cloud tier —
- * costs nothing but cannot search. The tradeoff is stated here rather than
- * discovered later.
+ * Local chat and explicit web searches are free. Claude uses a paid key.
  */
 
 import { useCallback, useEffect, useState } from 'react';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
-import { chatErrorMessage, listEndpointModels, saveApiKey, testApiKey } from '../lib/chat.ts';
+import { chatErrorMessage, installLocalModel, listEndpointModels, saveApiKey, testApiKey } from '../lib/chat.ts';
 import { DEFAULT_ENDPOINT, useSettings } from '../stores/settings.ts';
 
 const CONSOLE_URL = 'https://console.anthropic.com/settings/keys';
@@ -40,8 +37,8 @@ export function Onboarding({ onDone }: Props) {
       <button type="button" className="choice" onClick={() => setRoute('free')}>
         <span className="choice__name">Free, on this computer</span>
         <span className="choice__detail">
-          Runs a model locally with Ollama. No key, no bills, works offline. I can't
-          search the web this way, and I'll be a bit slower.
+          Chat offline with Ollama. Search the web for free when connected.
+          No account or API key needed.
         </span>
       </button>
 
@@ -151,6 +148,7 @@ function FreeRoute({ onBack, onDone }: { onBack: () => void; onDone: () => void 
   const [checking, setChecking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [advanced, setAdvanced] = useState(false);
+  const [downloading, setDownloading] = useState(false);
 
   const probe = useCallback(
     async (url: string) => {
@@ -175,7 +173,7 @@ function FreeRoute({ onBack, onDone }: { onBack: () => void; onDone: () => void 
   // Look for a local runner straight away: if Ollama is already installed,
   // there is nothing for the user to do but pick a model.
   useEffect(() => {
-    void probe(DEFAULT_ENDPOINT);
+    void probe(baseUrl);
   }, [probe]);
 
   const choose = useCallback(
@@ -189,6 +187,27 @@ function FreeRoute({ onBack, onDone }: { onBack: () => void; onDone: () => void 
     },
     [baseUrl, onDone, update],
   );
+
+  const download = async () => {
+    setDownloading(true);
+    setProblem(null);
+    try {
+      await choose(await installLocalModel());
+    } catch (raw) {
+      setProblem(chatErrorMessage(raw, 'I could not download the model.'));
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  if (downloading) {
+    return (
+      <div className="onboard">
+        <h1 className="onboard__title">Free chat</h1>
+        <p role="status">Ollama is downloading Qwen (about 1 GB). This may take a few minutes.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="onboard">
@@ -213,24 +232,32 @@ function FreeRoute({ onBack, onDone }: { onBack: () => void; onDone: () => void 
 
       {!checking && (!models || models.length === 0) && (
         <>
-          <p className="onboard__lede">
-            I couldn't find a model running here. Install Ollama, then run one — this
-            downloads a few gigabytes the first time.
-          </p>
-          <pre className="onboard__code">ollama run llama3.2</pre>
+          {baseUrl === DEFAULT_ENDPOINT && (
+            models ? (
+              <button type="button" className="btn" onClick={() => void download()}>
+                Download Qwen and chat · 1 GB
+              </button>
+            ) : (
+              <p className="onboard__lede">
+                Install and open Ollama, then choose Check again to download a free model.
+              </p>
+            )
+          )}
           {problem && (
             <p className="onboard__problem" role="alert">
               {problem}
             </p>
           )}
           <div className="onboard__row">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => void openUrl(OLLAMA_URL).catch(() => {})}
-            >
-              Get Ollama
-            </button>
+            {!models && baseUrl === DEFAULT_ENDPOINT && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => void openUrl(OLLAMA_URL).catch(() => {})}
+              >
+                Get Ollama
+              </button>
+            )}
             <button
               type="button"
               className="btn btn--quiet"
@@ -263,7 +290,11 @@ function FreeRoute({ onBack, onDone }: { onBack: () => void; onDone: () => void 
             type="text"
             spellCheck={false}
             value={baseUrl}
-            onChange={(event) => setBaseUrl(event.target.value)}
+            disabled={checking}
+            onChange={(event) => {
+              setBaseUrl(event.target.value);
+              setModels(null);
+            }}
           />
           <p className="onboard__note">
             Anything that speaks the OpenAI chat protocol works: LM Studio on
@@ -290,8 +321,8 @@ function FreeRoute({ onBack, onDone }: { onBack: () => void; onDone: () => void 
       </div>
 
       <p className="onboard__note">
-        Nothing leaves this computer on a local model, and there is nothing to pay. I
-        won't be able to look things up on the web, so I'll say so rather than guess.
+        Local chat stays on this computer. Web search sends just your current
+        question to Purili and shows links to the results.
       </p>
     </div>
   );

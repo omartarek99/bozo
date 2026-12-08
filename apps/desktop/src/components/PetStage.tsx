@@ -6,11 +6,8 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { BozoPlayer, loadBozo } from '@bozo/sprites';
 
-import { dropPet, movePetBy, setDragLock, setHitMask } from '../lib/bridge.ts';
+import { dropPet, inTauri, movePetBy, setDragLock, setPetBounds } from '../lib/bridge.ts';
 import type { BozoEvent, BozoState } from '../fsm/types.ts';
-
-/** How often the sprite position and size are checked for changes. */
-const MASK_POLL_MS = 40;
 
 /** Pointer travel before a press counts as a drag rather than a click. */
 const DRAG_THRESHOLD_PX = 3;
@@ -133,39 +130,36 @@ export function PetStage({
   /* ------------------------------------------------ clickable sprite area */
 
   useEffect(() => {
-    let lastGeometry = '';
-    let stopped = false;
-    let publishing = false;
-
-    const publish = async () => {
-      const player = playerRef.current;
-      const canvas = canvasRef.current;
-      if (!player || !canvas || publishing) return;
-
+    const canvas = canvasRef.current;
+    if (!canvas || !inTauri()) return;
+    let disposed = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let revision = 0;
+    const publish = () => {
+      clearTimeout(retry);
       const rect = canvas.getBoundingClientRect();
-      const scale = player.getScale();
-      const geometry = `${rect.left},${rect.top},${scale}`;
-      if (geometry === lastGeometry) return;
-
-      const { frameW, frameH } = player.atlas.meta;
-      const mask = new Uint8Array(frameW * frameH).fill(1);
-      publishing = true;
-      try {
-        await setHitMask(mask, frameW, frameH, scale, rect.left, rect.top);
-        lastGeometry = geometry;
-      } catch {
-        // Outside Tauri there is nothing to upload to.
-        stopped = true;
-      } finally {
-        publishing = false;
-      }
+      if (!rect.width || !rect.height || !window.innerWidth || !window.innerHeight) return;
+      const current = ++revision;
+      // Fractions of the webview keep OS scaling and browser zoom independent.
+      void setPetBounds({
+        left: rect.left / window.innerWidth,
+        top: rect.top / window.innerHeight,
+        right: rect.right / window.innerWidth,
+        bottom: rect.bottom / window.innerHeight,
+      }).catch(() => {
+        if (!disposed && current === revision) retry = setTimeout(publish, 250);
+      });
     };
-
-    void publish();
-    const timer = setInterval(() => {
-      if (!stopped) void publish();
-    }, MASK_POLL_MS);
-    return () => clearInterval(timer);
+    const observer = new ResizeObserver(publish);
+    observer.observe(canvas);
+    window.addEventListener('resize', publish);
+    publish();
+    return () => {
+      disposed = true;
+      clearTimeout(retry);
+      observer.disconnect();
+      window.removeEventListener('resize', publish);
+    };
   }, []);
 
   /* ----------------------------------------------------------- pointer */

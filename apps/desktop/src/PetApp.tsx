@@ -97,6 +97,8 @@ export default function PetApp() {
 
   // Held in a ref so the chat event subscription does not need re-binding
   // every time a voice setting changes.
+  const hasVoice = useRef(false);
+  hasVoice.current = settings.voiceEnabled && voice.supported;
   const speakRef = useRef(voice.speak);
   speakRef.current = voice.speak;
 
@@ -308,8 +310,10 @@ export default function PetApp() {
         // text is authoritative, and half a sentence read aloud mid-stream
         // would collide with the rest of it.
         const text = textOf(done.blocks) || streamed;
-        if (text.trim().length > 0) {
+        if (text.trim() && hasVoice.current) {
           speakRef.current(text);
+        } else if (text.trim() && text.length <= BUBBLE_MAX) {
+          send({ type: 'say', text });
         } else {
           send({ type: 'replyEnd' });
         }
@@ -373,7 +377,7 @@ export default function PetApp() {
 
   return (
     <div className="stage">
-      <SpeechBubble text={music.trackBubble ?? state.bubble} side={bubbleSide} />
+      <SpeechBubble text={state.bubble ?? music.trackBubble} side={bubbleSide} />
       <PetStage
         state={state}
         send={send}

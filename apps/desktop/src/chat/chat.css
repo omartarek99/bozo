@@ -115,6 +115,8 @@ body {
 
 .panel__actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
 }
 
@@ -184,6 +186,10 @@ body {
 
 /* -------------------------------------------------------------- the chips */
 
+.chips li {
+  min-width: 0;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -230,11 +236,19 @@ body {
 
 .composer {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   align-items: stretch;
   padding: 8px;
   border-top: 2px solid var(--teal-dim);
   background: var(--screen-deep);
+}
+
+.composer__privacy {
+  flex-basis: 100%;
+  font-size: 14px;
+  line-height: 1.15;
+  color: var(--muted);
 }
 
 .composer__input {
@@ -308,6 +322,11 @@ body {
 .btn--quiet:active:not(:disabled) {
   border-bottom-width: 2px;
   transform: translateY(1px);
+}
+
+.composer__search {
+  padding-inline: 7px;
+  color: var(--phosphor);
 }
 
 .btn--stop {
@@ -444,16 +463,6 @@ body {
   text-align: left;
   font-size: 16px;
   padding: 4px 8px;
-}
-
-.onboard__code {
-  margin: 0;
-  padding: 6px 8px;
-  background: var(--screen-deep);
-  border: 2px solid var(--teal-dim);
-  color: var(--phosphor);
-  font: inherit;
-  overflow-x: auto;
 }
 
 .onboard__toggle {

@@ -1,6 +1,6 @@
 [package]
 name = "bozo"
-version = "0.1.0"
+version = "0.1.1"
 description = "A tiny robot buddy for your desktop"
 authors = ["Bozo"]
 edition = "2021"

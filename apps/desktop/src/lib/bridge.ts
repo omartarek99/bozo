@@ -38,30 +38,15 @@ export interface CursorEvent {
   /** Cursor position relative to the window, in CSS pixels. */
   x: number;
   y: number;
-  /** On Bozo's opaque pixels. */
+  /** Inside the sprite canvas. */
   over: boolean;
   /** Anywhere inside the window rectangle. */
   inside: boolean;
 }
 
-/** Upload the silhouette of the frame now on screen, for click-through. */
-export function setHitMask(
-  bits: Uint8Array,
-  width: number,
-  height: number,
-  scale: number,
-  originX: number,
-  originY: number,
-): Promise<void> {
-  return safeInvoke('set_hit_mask', {
-    // Tauri serialises a Uint8Array to a JSON number array; Rust wants Vec<u8>.
-    bits: Array.from(bits),
-    width,
-    height,
-    scale,
-    originX,
-    originY,
-  });
+/** Fractional edges of the clickable canvas in the pet webview. */
+export function setPetBounds(bounds: Record<'left' | 'top' | 'right' | 'bottom', number>): Promise<void> {
+  return safeInvoke('set_pet_bounds', { bounds });
 }
 
 export const setDragLock = (locked: boolean): Promise<void> =>

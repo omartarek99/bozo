@@ -1,11 +1,7 @@
 # Bozo — Privacy
 
-What Bozo does with your data, in plain terms. This describes the software as
-built; anything not yet implemented is marked as such.
-
-**Short version:** Bozo has no servers. There is no account, no telemetry, and
-no analytics. The only thing that ever leaves your computer is the text of a
-conversation you started — and if you run a local model, not even that.
+Bozo has no accounts, telemetry or analytics. Ordinary local chat stays on
+your computer. The Web search button sends your current question to Purili.
 
 ---
 
@@ -15,7 +11,7 @@ Bozo can think in two ways, and you pick one on first run.
 
 | | Where your messages go | Cost |
 |---|---|---|
-| **A local model** (Ollama, LM Studio) | **Nowhere.** They never leave the computer | Free |
+| **A local model** (Ollama, LM Studio) | Local, except when you choose Web search | Free |
 | **Claude** | `api.anthropic.com`, on your own key | Billed to you |
 | **A hosted endpoint you chose** (Groq, OpenRouter, your own gateway) | That provider, on your own key | Their terms |
 
@@ -23,14 +19,18 @@ Settings always shows which one is active.
 
 ### If you run a local model
 
-Nothing leaves your computer at all. Bozo talks to a program already running
-on your own machine — by default Ollama on `http://localhost:11434` — and that
-program does the thinking locally. No key, no account, no network request
-leaves the machine, and it works with the internet unplugged.
+Bozo connects to your local model, by default Ollama on `http://localhost:11434`.
+Downloading the starter model uses Ollama's model registry. After setup,
+ordinary chats work offline.
 
-The tradeoff is stated on the setup screen: Bozo **cannot search the web** this
-way, because web search is a service Anthropic runs. He is instructed to say he
-cannot look something up rather than guess at it.
+**Web search** is optional for each message. It sends just the current question
+to [Purili](https://puri.li/privacy). Like any online service, Purili sees your
+IP address. Bozo sends no chat history, model credentials or music data to the
+search service. Avoid putting secrets in a search query.
+
+Your selected model receives the results with your question. Bozo stores the
+reply and source links in local chat history. Opening a source visits that
+website in your default browser.
 
 If you point Bozo at a *hosted* OpenAI-compatible endpoint instead, your
 messages go to whoever runs it, under their privacy terms, not this document's.

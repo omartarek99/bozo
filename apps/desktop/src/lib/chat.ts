@@ -20,6 +20,7 @@ export interface ChatError {
     | 'server_error'
     | 'cancelled'
     | 'no_endpoint'
+    | 'search_unavailable'
     | 'api_error';
   message: string;
   retryable: boolean;
@@ -79,11 +80,12 @@ export const sendMessage = (
   messages: ApiMessage[],
   model: string | null,
   provider: ProviderSelection,
+  webSearch = false,
 ): Promise<void> =>
   safeInvoke('send_message', {
     messages,
     model,
-    provider,
+    provider: { ...provider, webSearch },
     // The system prompt needs today's date (§5.4), and only the frontend
     // knows the user's local date.
     today: new Date().toISOString().slice(0, 10),
@@ -100,6 +102,9 @@ export const saveApiKey = (key: string, slot?: KeySlot): Promise<void> =>
 export const clearApiKey = (slot?: KeySlot): Promise<void> =>
   safeInvoke('clear_api_key', { slot: slot ?? null });
 export const availableModels = (): Promise<ModelOption[]> => safeInvoke('available_models');
+
+/** Ask local Ollama to pull the fixed, free starter model. */
+export const installLocalModel = (): Promise<string> => safeInvoke('install_local_model');
 
 /** Ask an endpoint what models it offers. Rejects with a ChatError. */
 export const listEndpointModels = (baseUrl: string | null): Promise<string[]> =>

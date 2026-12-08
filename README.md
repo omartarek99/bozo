@@ -13,7 +13,7 @@ you're playing.
 | | |
 |---|---|
 | **Hangs out** | Sits on top of the taskbar. Wanders, sits, blinks, fixes himself with a wrench, naps after five idle minutes. Drag him anywhere and he falls back down |
-| **Answers things** | Chat with Claude, with live web search and clickable sources — or with a model running on your own computer, for free |
+| **Answers things** | Chat for free with a local model and choose Web search for answers with clickable sources. Claude is optional. |
 | **Has feelings** | Reads the mood of what you said and shows it. Say something sad and he looks sad |
 | **Talks** | Reads replies aloud in a Windows voice, pitched up to sound like a small robot. Off by default |
 | **Loves music** | Listens to your speakers, finds the beat, dances in time, and says hello to each new track |
@@ -21,27 +21,28 @@ you're playing.
 ## Getting started
 
 Download `Bozo_x.y.z_x64-setup.exe` from
-[Releases](https://github.com/BOZO_OWNER/bozo/releases/latest). It installs
+[Releases](https://github.com/omartarek99/bozo/releases/latest). It installs
 per-user, so no admin prompt.
 
-Windows will warn that the publisher is unknown — Bozo isn't code-signed yet.
-Choose **More info → Run anyway**.
+The Windows installer is unsigned. You can compare its SHA-256 checksum with
+the one on the corresponding GitHub release.
 
-On first run he asks what to think with:
+Double-click Bozo to open chat.
 
-- **Free, on this computer.** Install [Ollama](https://ollama.com/download),
-  run `ollama run llama3.2`, and pick the model. No key, no bills, works
-  offline. He can't search the web this way and will say so rather than guess.
-- **Claude.** Paste an
-  [Anthropic API key](https://console.anthropic.com/settings/keys). Sharper
-  answers and real web search; each message is billed to your own account.
+- **Free, on this computer.** Install and open [Ollama](https://ollama.com/download/windows).
+  Pick a local model or use **Download Qwen and chat** (about 1 GB).
+  Press Enter or **Send** to chat offline. **Web search** sends your current
+  question to [Purili](https://puri.li/developer) and shows numbered sources.
+  Both features work without an account or API key.
+- **Claude.** Connect an [Anthropic API key](https://console.anthropic.com/settings/keys)
+  for paid chat with automatic web search.
 
 You can switch later in Settings.
 
 ## Privacy, briefly
 
-No servers, no account, no telemetry. With a local model **nothing leaves your
-computer at all**. With Claude, only your message and the recent conversation
+Ordinary local chats stay on your computer. Web search sends only the current
+question to Purili. With Claude, your message and the recent conversation
 go to `api.anthropic.com`, on your own key. He listens to your **speakers**,
 never your microphone, and that audio becomes a loudness number and is thrown
 away. [The full version](docs/PRIVACY.md).
@@ -121,7 +122,7 @@ Each package has its own README with the detail.
 ### How it fits together
 
 The Rust side owns everything the webview must never touch: window geometry,
-the cursor watch that makes Bozo click-through on his transparent pixels, the
+the cursor watch that makes Bozo click-through outside the canvas, the
 audio capture, and both API keys. The webview draws and asks; it cannot reach
 the network at all, because the Content Security Policy permits no outbound
 host.

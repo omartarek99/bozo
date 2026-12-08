@@ -36,7 +36,7 @@ const features = [
     animation: 'think',
     face: 'loading',
     cycle: ['think', 'point', 'laptop'],
-    copy: `Chat offline or search the web with Claude.`,
+    copy: `Chat offline or search the web for free.`,
   },
   {
     id: 'feelings',
@@ -71,24 +71,21 @@ const features = [
 const faqs = [
   {
     q: 'Is it free?',
-    a: `The app is free. How he thinks is up to you: run a model on your own
-      computer with Ollama and the whole thing costs nothing at all, or paste an
-      Anthropic API key and pay Anthropic directly for what you use. There is no
-      account and nothing to subscribe to.`,
+    a: `Chat and web search are free with Ollama. Pick your own local model or
+      download Qwen from Bozo. Claude is optional and bills your API account.`,
   },
   {
     q: 'Is my data private?',
-    a: `With a local model, nothing leaves your computer. With Claude, only your
+    a: `Local chats stay on your computer. Web search shares only your current
+      question with Purili. With Claude, your
       message and the recent conversation go to Anthropic on your own key. He
       listens to your speakers and never your microphone, and that audio becomes a
       loudness number and is discarded. No telemetry, no analytics.`,
   },
   {
     q: 'Windows says it protected my PC. Is that bad?',
-    a: `It means the installer is not code-signed &mdash; a certificate costs a few
-      hundred pounds a year and this is a free app. Click <strong>More info</strong>,
-      then <strong>Run anyway</strong>. The file is the one built by GitHub Actions
-      straight from the public source.`,
+    a: `The installer has no Windows publisher certificate. Download it from the
+      official GitHub release and compare its SHA-256 checksum before installing.`,
   },
   {
     q: 'Which versions of Windows?',

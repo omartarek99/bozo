@@ -231,8 +231,8 @@ export default function SettingsApp() {
               </p>
             )}
             <p className="note">
-              Runs on your computer, so nothing leaves it and nothing is billed. Bozo
-              can't search the web this way and will say so rather than guess.
+              Local chat is free. Web search sends just the current question to
+              Purili. A hosted model receives your conversation under its own terms.
             </p>
           </>
         )}

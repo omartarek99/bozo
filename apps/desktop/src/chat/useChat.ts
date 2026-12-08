@@ -40,7 +40,7 @@ export interface UseChat {
   status: ChatStatus;
   error: ChatError | null;
   loaded: boolean;
-  send: (text: string) => void;
+  send: (text: string, webSearch?: boolean) => void;
   stop: () => void;
   clear: () => void;
   dismissError: () => void;
@@ -177,7 +177,7 @@ export function useChat(model: string | null, provider: ProviderSelection): UseC
   }, [resetStream]);
 
   const send = useCallback(
-    (text: string) => {
+    (text: string, webSearch = false) => {
       const trimmed = text.trim();
       if (trimmed.length === 0 || status !== 'idle') return;
 
@@ -199,7 +199,7 @@ export function useChat(model: string | null, provider: ProviderSelection): UseC
       setStreaming({ ...EMPTY_STREAM });
       void append(userMessage).catch(() => {});
 
-      void sendMessage(toApiMessages(contextWindow(next)), model, provider).catch(() => {
+      void sendMessage(toApiMessages(contextWindow(next)), model, provider, webSearch).catch(() => {
         setError({
           kind: 'api_error',
           message: "Something went wrong on my end. Beep.",
@@ -212,9 +212,11 @@ export function useChat(model: string | null, provider: ProviderSelection): UseC
   );
 
   const stop = useCallback(() => {
-    void cancelMessage().catch(() => {});
-    resetStream();
-  }, [resetStream]);
+    // The local search and stream share one cancellation flag. Wait for the
+    // native acknowledgement before a new send can reset it.
+    void cancelMessage().catch(resetStream);
+    if (provider.kind !== 'openai-compatible') resetStream();
+  }, [provider.kind, resetStream]);
 
   const clear = useCallback(() => {
     setMessages([]);
