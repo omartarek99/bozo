@@ -113,6 +113,7 @@ pub fn run() {
             claude::available_models,
             claude::list_endpoint_models,
             claude::install_local_model,
+            claude::warm_local_model,
             audio::start_music,
             audio::stop_music,
             audio::music_running,

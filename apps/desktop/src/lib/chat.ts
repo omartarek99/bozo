@@ -76,6 +76,10 @@ export function chatErrorMessage(raw: unknown, fallback: string): string {
   return fallback;
 }
 
+// The system prompt needs today's date (§5.4), and only the frontend knows
+// the user's local date.
+const today = (): string => new Date().toISOString().slice(0, 10);
+
 export const sendMessage = (
   messages: ApiMessage[],
   model: string | null,
@@ -86,10 +90,12 @@ export const sendMessage = (
     messages,
     model,
     provider: { ...provider, webSearch },
-    // The system prompt needs today's date (§5.4), and only the frontend
-    // knows the user's local date.
-    today: new Date().toISOString().slice(0, 10),
+    today: today(),
   });
+
+/** Load a local model before the first message. Does nothing for hosted endpoints. */
+export const warmLocalModel = (baseUrl: string | null, model: string): Promise<void> =>
+  safeInvoke('warm_local_model', { baseUrl, model, today: today() });
 
 export const cancelMessage = (): Promise<void> => safeInvoke('cancel_message');
 

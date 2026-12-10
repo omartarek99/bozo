@@ -15,6 +15,7 @@ import {
   openSettings,
   requestVoiceStop,
   takePendingAsk,
+  warmLocalModel,
   type ProviderSelection,
 } from '../lib/chat.ts';
 import { openExternal } from '../lib/links.ts';
@@ -82,6 +83,23 @@ export default function ChatApp() {
       .then(setReady)
       .catch(() => setReady(false));
   }, [settingsLoaded, settings.provider, settings.endpointModel]);
+
+  // A local model that Ollama has unloaded takes 15 seconds or more to load again.
+  // Start loading it when the panel opens or comes back, while the user types.
+  useEffect(() => {
+    const model = settings.endpointModel;
+    if (!ready || settings.provider !== 'openai-compatible' || !model) return;
+    const baseUrl = settings.endpointBaseUrl;
+    let last = 0;
+    const warm = () => {
+      if (Date.now() - last < 60_000) return;
+      last = Date.now();
+      void warmLocalModel(baseUrl, model).catch(() => {});
+    };
+    warm();
+    window.addEventListener('focus', warm);
+    return () => window.removeEventListener('focus', warm);
+  }, [ready, settings.provider, settings.endpointBaseUrl, settings.endpointModel]);
 
   // Esc closes the panel (§5.3).
   useEffect(() => {

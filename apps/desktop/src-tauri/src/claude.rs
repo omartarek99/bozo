@@ -658,8 +658,8 @@ pub fn default_provider() -> ProviderConfig {
 
 // Do not send credentials saved for a hosted service to local Ollama.
 fn endpoint_key(base_url: &str) -> Option<String> {
-    let url = reqwest::Url::parse(base_url).ok()?;
-    if matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]")) {
+    reqwest::Url::parse(base_url).ok()?;
+    if openai::is_local(base_url) {
         return None;
     }
     secrets::load(Slot::OpenAiCompatible).ok()
@@ -782,6 +782,28 @@ pub async fn list_endpoint_models<R: Runtime>(
     let base_url = base_url.unwrap_or_else(|| DEFAULT_ENDPOINT.to_string());
     let key = endpoint_key(&base_url);
     openai::list_models(&client, &base_url, key.as_deref()).await
+}
+
+/// Load a local model while the user is still typing.
+///
+/// Only for a runner on this computer: a hosted endpoint is always ready, and
+/// a warm-up there would spend the user's quota.
+#[tauri::command]
+pub async fn warm_local_model<R: Runtime>(
+    app: AppHandle<R>,
+    base_url: Option<String>,
+    model: String,
+    today: String,
+) -> Result<(), ChatError> {
+    let base_url = base_url.unwrap_or_else(|| DEFAULT_ENDPOINT.to_string());
+    if model.is_empty() || !openai::is_local(&base_url) {
+        return Ok(());
+    }
+    let client = {
+        let state = app.state::<ChatState>();
+        state.client()
+    };
+    openai::warm(&client, &base_url, &model, &today).await
 }
 
 /* ------------------------------------------------------------ key commands */

@@ -229,6 +229,34 @@ fn endpoint(base: &str, path: &str) -> String {
     format!("{}/{}", base.trim_end_matches('/'), path)
 }
 
+/// True for a runner on this computer, such as Ollama or LM Studio.
+pub fn is_local(base_url: &str) -> bool {
+    reqwest::Url::parse(base_url)
+        .is_ok_and(|url| matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]")))
+}
+
+/// How long Ollama keeps the model in memory after a reply. Its own default
+/// is five minutes, and loading the model again delays the next reply by 15 seconds or more.
+const LOCAL_KEEP_ALIVE: &str = "30m";
+
+fn request_body(base_url: &str, model: &str, messages: Vec<Value>) -> Value {
+    let mut body = json!({
+        "model": model,
+        "messages": messages,
+        "max_tokens": MAX_TOKENS,
+        "stream": true
+    });
+    if is_local(base_url) {
+        // Reasoning models such as Qwen 3.5 otherwise think for a thousand
+        // tokens or more before the first word, which takes minutes on a
+        // laptop GPU. Bozo's replies are a few sentences and need none of it.
+        // Hosted endpoints are left alone: some reject fields they don't know.
+        body["reasoning_effort"] = json!("none");
+        body["keep_alive"] = json!(LOCAL_KEEP_ALIVE);
+    }
+    body
+}
+
 /// Where to send a request, and what to sign it with.
 pub struct Endpoint<'a> {
     pub base_url: &'a str,
@@ -261,6 +289,32 @@ fn request_messages(
         }
     }
     body
+}
+
+/// Have a local runner load the model now, so the user's first message
+/// doesn't also wait for the load.
+///
+/// Sends the same system prompt a real turn starts with, so the runner can
+/// reuse the work it did on it, and asks for a single token.
+pub async fn warm(
+    client: &reqwest::Client,
+    base_url: &str,
+    model: &str,
+    today: &str,
+) -> Result<(), ChatError> {
+    let hello = [json!({ "role": "user", "content": "hi" })];
+    let mut body = request_body(base_url, model, request_messages(&hello, today, &[]));
+    body["stream"] = json!(false);
+    body["max_tokens"] = json!(1);
+    client
+        .post(endpoint(base_url, "chat/completions"))
+        .json(&body)
+        .send()
+        .await
+        .map_err(|_| ChatError::endpoint_unreachable(base_url))?
+        .error_for_status()
+        .map_err(|_| ChatError::server())?;
+    Ok(())
 }
 
 /// One streaming request against an OpenAI-compatible endpoint.
@@ -300,12 +354,7 @@ pub async fn stream_turn<R: Runtime>(
     let mut request = client
         .post(endpoint(base_url, "chat/completions"))
         .header("content-type", "application/json")
-        .json(&json!({
-            "model": model,
-            "messages": body_messages,
-            "max_tokens": MAX_TOKENS,
-            "stream": true
-        }));
+        .json(&request_body(base_url, model, body_messages));
     if let Some(key) = key {
         request = request.header("authorization", format!("Bearer {key}"));
     }
@@ -460,6 +509,37 @@ mod tests {
         assert!(prompt.contains("cannot search the web"));
         assert!(prompt.contains("never guess"));
         assert!(prompt.contains("[mood:"));
+    }
+
+    #[test]
+    fn local_runners_skip_thinking_and_keep_the_model_loaded() {
+        let messages = vec![json!({"role":"user","content":"hi"})];
+        for base in [
+            "http://localhost:11434/v1",
+            "http://127.0.0.1:1234/v1",
+            "http://[::1]:11434/v1",
+        ] {
+            let body = request_body(base, "qwen3.5:4b", messages.clone());
+            assert_eq!(body["reasoning_effort"], "none", "{base}");
+            assert_eq!(body["keep_alive"], LOCAL_KEEP_ALIVE, "{base}");
+            assert_eq!(body["stream"], true);
+            assert_eq!(body["messages"], json!(messages));
+        }
+    }
+
+    #[test]
+    fn hosted_endpoints_get_only_standard_fields() {
+        for base in [
+            "https://api.groq.com/openai/v1",
+            "https://openrouter.ai/api/v1",
+            "https://localhost.example.com/v1",
+            "not a url",
+        ] {
+            let body = request_body(base, "some-model", vec![]);
+            assert!(body.get("reasoning_effort").is_none(), "{base}");
+            assert!(body.get("keep_alive").is_none(), "{base}");
+            assert_eq!(body["max_tokens"], MAX_TOKENS);
+        }
     }
 
     #[test]
