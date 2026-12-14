@@ -29,11 +29,11 @@ the one on the corresponding GitHub release.
 
 Double-click Bozo to open chat.
 
-- **Free, on this computer.** Install and open [Ollama](https://ollama.com/download/windows).
-  Pick a local model or use **Download Qwen and chat** (about 1 GB).
-  Press Enter or **Send** to chat offline. **Web search** sends your current
-  question to [Purili](https://puri.li/developer) and shows numbered sources.
-  Both features work without an account or API key.
+- **Built-in** runs Qwen2.5 0.5B on your CPU. The installer includes the model,
+  llama.cpp and offline WebView2 setup. Press Enter to chat offline or select
+  **Web search** to send the current question to Purili for numbered sources.
+- **Ollama** lets you select a larger local model in Settings.
+
 - **Claude.** Connect an [Anthropic API key](https://console.anthropic.com/settings/keys)
   for paid chat with automatic web search.
 

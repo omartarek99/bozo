@@ -7,10 +7,11 @@ your computer. The Web search button sends your current question to Purili.
 
 ## Which brain you chose changes this page
 
-Bozo can think in two ways, and you pick one on first run.
+New installations use built-in chat. You can change providers in Settings.
 
 | | Where your messages go | Cost |
 |---|---|---|
+| **Built-in chat** | On your PC, except for explicit web searches | Free |
 | **A local model** (Ollama, LM Studio) | Local, except when you choose Web search | Free |
 | **Claude** | `api.anthropic.com`, on your own key | Billed to you |
 | **A hosted endpoint you chose** (Groq, OpenRouter, your own gateway) | That provider, on your own key | Their terms |
@@ -19,9 +20,10 @@ Settings always shows which one is active.
 
 ### If you run a local model
 
-Bozo connects to your local model, by default Ollama on `http://localhost:11434`.
-Downloading the starter model uses Ollama's model registry. After setup,
-ordinary chats work offline.
+The built-in model runs on your computer. The runtime and model arrive with
+the installer. Local chat works offline. If you select Ollama in Settings,
+Bozo connects to your chosen local endpoint. Any extra models you choose to
+download through Ollama come from its model registry.
 
 **Web search** is optional for each message. It sends just the current question
 to [Purili](https://puri.li/privacy). Like any online service, Purili sees your

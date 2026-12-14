@@ -40,7 +40,7 @@ export interface Settings {
   /** Anthropic model id. Null means Bozo's default (§2). */
   model: string | null;
   /** Which brain Bozo thinks with. */
-  provider: 'anthropic' | 'openai-compatible';
+  provider: 'bundled' | 'anthropic' | 'openai-compatible';
   /** Base URL of the OpenAI-compatible endpoint, for the free path. */
   endpointBaseUrl: string;
   /** Model name at that endpoint. */
@@ -67,7 +67,7 @@ export const DEFAULT_SETTINGS: Settings = {
   alwaysOnTop: true,
   hotkey: 'Ctrl+Shift+B',
   model: null,
-  provider: 'anthropic',
+  provider: 'bundled',
   endpointBaseUrl: DEFAULT_ENDPOINT,
   endpointModel: null,
   position: null,
@@ -117,7 +117,8 @@ export function migrate(raw: unknown): Settings {
         ? input.hotkey
         : DEFAULT_SETTINGS.hotkey,
     model: typeof input.model === 'string' && input.model.length > 0 ? input.model : null,
-    provider: input.provider === 'openai-compatible' ? 'openai-compatible' : 'anthropic',
+    provider: input.provider === 'openai-compatible' || input.provider === 'anthropic'
+      ? input.provider : 'bundled',
     endpointBaseUrl:
       typeof input.endpointBaseUrl === 'string' && input.endpointBaseUrl.length > 0
         ? input.endpointBaseUrl

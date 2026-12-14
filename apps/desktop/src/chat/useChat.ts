@@ -215,7 +215,7 @@ export function useChat(model: string | null, provider: ProviderSelection): UseC
     // The local search and stream share one cancellation flag. Wait for the
     // native acknowledgement before a new send can reset it.
     void cancelMessage().catch(resetStream);
-    if (provider.kind !== 'openai-compatible') resetStream();
+    if (provider.kind === 'anthropic') resetStream();
   }, [provider.kind, resetStream]);
 
   const clear = useCallback(() => {

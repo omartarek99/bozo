@@ -116,7 +116,15 @@ export default function SettingsApp() {
             <button
               type="button"
               role="radio"
-              aria-checked={!free}
+              aria-checked={settings.provider === 'bundled'}
+              onClick={() => void update({ provider: 'bundled' })}
+            >
+              Built-in
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={settings.provider === 'anthropic'}
               onClick={() => void update({ provider: 'anthropic' })}
             >
               Claude
@@ -127,12 +135,15 @@ export default function SettingsApp() {
               aria-checked={free}
               onClick={() => void update({ provider: 'openai-compatible' })}
             >
-              Free / local
+              Ollama
             </button>
           </div>
         </div>
 
-        {!free && (
+        {settings.provider === 'bundled' && (
+          <p className="note">Qwen runs on this PC. Web search shares only your question with Purili.</p>
+        )}
+        {settings.provider === 'anthropic' && (
           <>
             <div className="field">
               <label className="field__label" htmlFor="model">

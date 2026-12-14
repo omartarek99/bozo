@@ -8,6 +8,7 @@ mod audio;
 mod beat;
 mod chat_window;
 mod claude;
+mod local_chat;
 mod media;
 mod openai;
 mod pet;
@@ -81,6 +82,7 @@ pub fn run() {
         ))
         .manage(PetState::default())
         .manage(ChatState::default())
+        .manage(local_chat::LocalChat::default())
         .manage(audio::MusicState::default())
         .manage(chat_window::PendingAsk::default())
         .invoke_handler(tauri::generate_handler![
@@ -142,6 +144,11 @@ pub fn run() {
 
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Bozo");
+        .build(tauri::generate_context!())
+        .expect("error while building Bozo")
+        .run(|app, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                app.state::<local_chat::LocalChat>().stop();
+            }
+        });
 }

@@ -20,6 +20,7 @@ interface Props {
 }
 
 export function Onboarding({ onDone }: Props) {
+  const { update } = useSettings();
   const [route, setRoute] = useState<Route>('choose');
 
   if (route === 'claude') {
@@ -32,10 +33,13 @@ export function Onboarding({ onDone }: Props) {
   return (
     <div className="onboard">
       <h1 className="onboard__title">Hi! I'm Bozo.</h1>
-      <p className="onboard__lede">I need something to think with. Two ways to do it.</p>
+      <button type="button" className="choice" onClick={() => void update({ provider: 'bundled' }).then(onDone)}>
+        <span className="choice__name">Built-in chat</span>
+        <span className="choice__detail">Free, ready offline. No setup needed.</span>
+      </button>
 
       <button type="button" className="choice" onClick={() => setRoute('free')}>
-        <span className="choice__name">Free, on this computer</span>
+        <span className="choice__name">Use Ollama</span>
         <span className="choice__detail">
           Chat offline with Ollama. Search the web for free when connected.
           No account or API key needed.

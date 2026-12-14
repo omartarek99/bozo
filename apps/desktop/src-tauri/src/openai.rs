@@ -37,7 +37,7 @@ pub struct ProviderConfig {
 
 impl ProviderConfig {
     pub fn is_openai_compatible(&self) -> bool {
-        self.kind == "openai-compatible"
+        matches!(self.kind.as_str(), "openai-compatible" | "bundled")
     }
 }
 
@@ -246,7 +246,9 @@ fn request_body(base_url: &str, model: &str, messages: Vec<Value>) -> Value {
         "max_tokens": MAX_TOKENS,
         "stream": true
     });
-    if is_local(base_url) {
+    if model == crate::local_chat::MODEL && is_local(base_url) {
+        body["max_tokens"] = json!(384);
+    } else if is_local(base_url) {
         // Reasoning models such as Qwen 3.5 otherwise think for a thousand
         // tokens or more before the first word, which takes minutes on a
         // laptop GPU. Bozo's replies are a few sentences and need none of it.
@@ -351,7 +353,20 @@ pub async fn stream_turn<R: Runtime>(
     };
     let body_messages = request_messages(messages, today, &results);
 
-    let mut request = client
+    // Bundled inference must not cross a configured HTTP proxy or redirect.
+    let direct;
+    let transport = if model == crate::local_chat::MODEL && is_local(base_url) {
+        direct = reqwest::Client::builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(std::time::Duration::from_secs(180))
+            .build()
+            .map_err(|_| ChatError::api("Local chat is unavailable.".into()))?;
+        &direct
+    } else {
+        client
+    };
+    let mut request = transport
         .post(endpoint(base_url, "chat/completions"))
         .header("content-type", "application/json")
         .json(&request_body(base_url, model, body_messages));

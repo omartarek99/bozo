@@ -53,3 +53,6 @@ apps/website/.astro/
 apps/website/public/sprites/
 apps/website/test-results/
 apps/website/playwright-report/
+
+apps/desktop/src-tauri/offline/*
+!apps/desktop/src-tauri/offline/NOTICE.txt

@@ -75,6 +75,10 @@ export default function ChatApp() {
   // model needs only a model name.
   useEffect(() => {
     if (!settingsLoaded) return;
+    if (settings.provider === 'bundled') {
+      setReady(true);
+      return;
+    }
     if (settings.provider === 'openai-compatible') {
       setReady(Boolean(settings.endpointModel));
       return;
@@ -199,7 +203,7 @@ export default function ChatApp() {
   }
 
   const busy = status !== 'idle';
-  const canSearch = provider.kind === 'openai-compatible';
+  const canSearch = provider.kind !== 'anthropic';
   const canSend = loaded && !busy && draft.trim().length > 0;
 
   return (

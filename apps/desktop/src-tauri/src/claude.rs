@@ -680,23 +680,35 @@ async fn send_via_endpoint<R: Runtime>(
     };
     cancel.store(false, Ordering::Relaxed);
 
-    let base_url = provider
-        .base_url
-        .clone()
-        .unwrap_or_else(|| DEFAULT_ENDPOINT.to_string());
-
-    let Some(model) = provider.model.clone().filter(|m| !m.is_empty()) else {
-        let _ = app.emit(
-            "bozo://chat/error",
-            ChatError::api("I don't know which model to think with yet.".into()),
-        );
-        return Ok(());
-    };
-
-    // A local runner needs no key; a free cloud tier does.
-    let key = endpoint_key(&base_url);
-
     let _ = app.emit("bozo://chat/start", ());
+    let (base_url, model, key) = if provider.kind == "bundled" {
+        let dir = app
+            .path()
+            .resource_dir()
+            .map_err(|e| e.to_string())?
+            .join("offline");
+        let local = app.state::<crate::local_chat::LocalChat>();
+        match local.ready(&dir, &cancel).await {
+            Ok((url, token)) => (url, crate::local_chat::MODEL.to_owned(), Some(token)),
+            Err(error) => {
+                let _ = app.emit("bozo://chat/error", error);
+                return Ok(());
+            }
+        }
+    } else {
+        let url = provider
+            .base_url
+            .unwrap_or_else(|| DEFAULT_ENDPOINT.to_string());
+        let Some(model) = provider.model.filter(|m| !m.is_empty()) else {
+            let _ = app.emit(
+                "bozo://chat/error",
+                ChatError::api("Select a model in Settings.".into()),
+            );
+            return Ok(());
+        };
+        let key = endpoint_key(&url);
+        (url, model, key)
+    };
 
     let target = openai::Endpoint {
         base_url: &base_url,

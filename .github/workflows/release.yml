@@ -64,12 +64,19 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: 'Bozo ${{ github.ref_name }}'
           releaseBody: |
-            Download `Bozo_${{ github.ref_name }}_x64-setup.exe` below.
-
-            Windows will warn that the publisher is unknown, because the
-            installer is not code-signed yet. Choose **More info → Run anyway**.
+            The Windows installer includes local chat, a compact Qwen model and the WebView2 offline installer.
+            Windows may show an unknown publisher warning. Verify the installer checksum before opening it.
           releaseDraft: true
           prerelease: false
           # Produces latest.json alongside the installer, which is what the
           # updater endpoint in tauri.conf.json points at.
           includeUpdaterJson: true
+
+      - name: Enforce installer size budget
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis/*.exe -File
+          if ($installer.Count -ne 1 -or $installer.Length -gt 650MB) {
+            throw "Expected a single offline installer under 650 MiB"
+          }
+          Write-Output ("Installer bytes " + $installer.Length)

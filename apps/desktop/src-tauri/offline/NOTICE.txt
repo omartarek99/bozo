@@ -1,0 +1,1 @@
+Bozo includes Qwen2.5-0.5B-Instruct (Qwen Team, Apache-2.0) from the Ollama registry, served by llama.cpp b13171 (MIT). See Qwen-LICENSE.txt, llama-LICENSE.txt and LICENSE-LLVM-OpenMP.

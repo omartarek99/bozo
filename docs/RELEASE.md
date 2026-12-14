@@ -169,3 +169,12 @@ repository and the site's full URL (including any subdirectory), run
 With no repository configured, a local build serves the matching installer, if present,
 from `apps/desktop/src-tauri/target/release/bundle/nsis/`. The label identifies it as
 a local build. Without that file the page still works and explains the missing download.
+
+## Offline Windows releases
+
+Use PowerShell 7 and Visual Studio Build Tools with the x64 VC redistributable files.
+The Tauri build hook stages a pinned CPU runtime, licenses and Qwen model under
+the ignored offline directory. Only the build machine needs network access.
+The signed Windows release job checks a 650 MiB installer limit. Test a clean
+install with networking off, no Ollama process and no API key. Open chat,
+send a question and quit Bozo. Confirm its local model process exits.

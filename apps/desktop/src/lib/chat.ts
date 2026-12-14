@@ -46,7 +46,7 @@ export interface ModelOption {
 
 /** Which brain Bozo thinks with for this request. */
 export interface ProviderSelection {
-  kind: 'anthropic' | 'openai-compatible';
+  kind: 'bundled' | 'anthropic' | 'openai-compatible';
   /** Base URL of the OpenAI-compatible endpoint; ignored for Anthropic. */
   baseUrl: string | null;
   /** Model at that endpoint; ignored for Anthropic. */

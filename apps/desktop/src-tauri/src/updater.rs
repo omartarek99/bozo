@@ -104,7 +104,12 @@ mod tests {
         let mut signature_path = None;
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) == Some("sig") {
+            if path.file_name().is_some_and(|name| {
+                name == std::ffi::OsStr::new(&format!(
+                    "Bozo_{}_x64-setup.exe.sig",
+                    env!("CARGO_PKG_VERSION")
+                ))
+            }) {
                 signature_path = Some(path);
                 break;
             }
