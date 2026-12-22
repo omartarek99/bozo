@@ -2,19 +2,25 @@
 import '../styles/global.css';
 import { BASE, SITE } from '../config';
 
-interface Props { title?: string; description?: string }
-const { title = `${SITE.name} — ${SITE.tagline}`, description = SITE.description } = Astro.props;
+interface Props { title?: string; description?: string; scripts?: boolean }
+const { title = `${SITE.name}: ${SITE.tagline}`, description = SITE.description, scripts = false } = Astro.props;
 const origin = Astro.site ?? Astro.url.origin;
 const canonical = new URL(Astro.url.pathname, origin);
 const ogImage = new URL(`${BASE}og.png`, origin);
+const kit = `${BASE}assets/`;
 ---
 <!doctype html>
-<html lang="en">
+<!-- The tasteskill kit (public/assets) is loaded as plain files, in its own order, before the page's
+     CSS. The kit's dealt pairing is set aside for Bozo's own pixel faces, self-hosted so the page
+     sends no visitor to a font CDN. -->
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sky" data-buttons="arrow" data-motion>
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <meta name="site-kind" content="software" />
+    <meta name="page-type" content="software" />
     <link rel="icon" href={`${BASE}favicon.png`} type="image/png" />
     <link rel="canonical" href={canonical} />
     <meta property="og:type" content="website" />
@@ -28,11 +34,34 @@ const ogImage = new URL(`${BASE}og.png`, origin);
     <meta property="og:site_name" content={SITE.name} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#0d1418" />
+    <link rel="stylesheet" href={`${kit}system.css`} />
+    <link rel="stylesheet" href={`${kit}ui/cards.css`} />
+    <link rel="stylesheet" href={`${kit}motion/motion.css`} />
+    <link rel="stylesheet" href={`${kit}backgrounds/backgrounds.css`} />
+    <link rel="stylesheet" href={`${kit}layout/layout.css`} />
+    <link rel="stylesheet" href={`${kit}icons/icon.css`} />
+    <link rel="stylesheet" href={`${kit}ui/base.css`} />
+    {scripts && (
+      <Fragment>
+        <script is:inline>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+        <script is:inline src={`${kit}backgrounds/backgrounds.js`}></script>
+        <script is:inline>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+        <link rel="modulepreload" href={`${kit}moments/moments.js`} />
+        <link rel="modulepreload" href={`${kit}moments/lib.js`} />
+        <link rel="modulepreload" href={`${kit}moments/iris-opens/moment.js`} />
+        <link rel="modulepreload" href={`${kit}moments/letters-assemble/moment.js`} />
+      </Fragment>
+    )}
   </head>
   <body>
-    <a class="skip" href="#main">Skip to content</a>
-    <div class="scanlines" aria-hidden="true"></div>
     <slot />
+    {scripts && (
+      <Fragment>
+        <script is:inline type="module" src={`${kit}system.js`}></script>
+        <script is:inline type="module" src={`${kit}motion/motion.js`}></script>
+        <script is:inline type="module" src={`${kit}layout/layout.js`}></script>
+      </Fragment>
+    )}
     <script>
       const motion = matchMedia('(prefers-reduced-motion: reduce)');
       const toggle = document.querySelector<HTMLButtonElement>('[data-crt-toggle]');

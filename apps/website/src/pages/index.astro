@@ -1,12 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
+import atlas from '../../../../packages/sprites/dist/bozo-anims.json';
 import { localInstaller } from '../lib/local-installer';
-import {
-  BASE,
-  RELEASES_URL,
-  REPO_URL,
-  SITE,
-} from '../config.ts';
+import { BASE, RELEASES_URL, REPO_URL, SITE } from '../config.ts';
 import { fetchLatestRelease, releaseSummary } from '../lib/release.ts';
 
 // Resolved at build time so the page ships with a real version and size; the
@@ -16,238 +12,238 @@ const release = local?.release ?? await fetchLatestRelease();
 const downloadUrl = release?.url ?? RELEASES_URL;
 const fallback = RELEASES_URL ? 'Windows 10 or 11 · x64' : 'The Windows installer is not available in this checkout.';
 const summary = release ? releaseSummary(release) + (local ? ' · Local build' : '') : fallback;
+const moves = Object.keys(atlas.animations).length;
+const faces = Object.keys(atlas.faces).length;
 
-/**
- * The showcase blocks, in the reference's shape: a big animated character, a
- * short name, and copy with some wit in it.
- */
+/** Four cards, each with the sprite doing what the card says: 8 + 4 on the first screen, 6 + 6 on the second. */
 const features = [
   {
-    id: 'hangs-out',
-    name: 'Hangs out',
-    animation: 'idle',
-    face: 'neutral',
-    cycle: ['idle', 'walk_right', 'sit', 'sleep'],
-    copy: `He roams your taskbar and naps when it’s quiet.`,
+    id: 'hangs-out', name: 'Walks your taskbar', animation: 'idle', face: 'neutral', scale: 4,
+    cycle: ['idle', 'walk_right', 'sit', 'fix', 'sleep'],
+    copy: 'He wanders, sits, fixes himself with a wrench and naps after five idle minutes. Drag him anywhere and he falls back down.',
   },
   {
-    id: 'answers',
-    name: 'Answers anything',
-    animation: 'think',
-    face: 'loading',
-    cycle: ['think', 'point', 'laptop'],
-    copy: `Chat offline or search the web for free.`,
+    id: 'feelings', name: 'Shows his mood', animation: 'idle', face: 'happy', scale: 3, allFaces: true,
+    copy: 'He reads the mood of what you said. Say something sad and he looks sad.',
   },
   {
-    id: 'feelings',
-    name: 'Has feelings',
-    animation: 'idle',
-    face: 'happy',
-    allFaces: true,
-    copy: `Share good news and watch his eyes light up.`,
+    id: 'talks', name: 'Reads replies aloud', animation: 'talk', face: 'talk', scale: 3, beep: true,
+    copy: 'A Windows voice, pitched up to sound like a small robot. Off until you turn it on.',
   },
   {
-    id: 'talks',
-    name: 'Talks back',
-    animation: 'talk',
-    face: 'talk',
-    beep: true,
-    copy: `Hear his replies in a Windows voice.`,
-  },
-  {
-    id: 'music',
-    name: 'Loves music',
-    animation: 'dance',
-    face: 'excited',
-    chiptune: true,
-    copy: `Play a song and he dances to the beat.`,
+    id: 'music', name: 'Dances to your music', animation: 'dance', face: 'excited', scale: 3, chiptune: true,
+    copy: 'He listens to your speakers, finds the beat and says hello to each new track.',
   },
 ] as const;
 
-
 // §6.2 section 6. The answers are the real ones, including the awkward one
-// about SmartScreen — a download page that hides that is worse than useless
-// when the warning actually appears.
+// about SmartScreen: a download page that hides that is worse than useless
+// when the warning actually appears. Every answer is open (no accordion).
 const faqs = [
   {
-    q: 'Is it free?',
-    a: `Chat works offline right after installation. The installer includes a small
-      Qwen model. Web search is free and needs internet. Ollama is optional.`,
+    q: 'Is Bozo free?',
+    a: 'Yes. Chat works offline with the included Qwen model, and Web search is free. Ollama is optional; Claude runs on your own Anthropic key.',
   },
   {
-    q: 'Is my data private?',
-    a: `Local chats stay on your computer. Web search shares only your current
-      question with Purili. With Claude, your
-      message and the recent conversation go to Anthropic on your own key. He
-      listens to your speakers and never your microphone, and that audio becomes a
-      loudness number and is discarded. No telemetry, no analytics.`,
+    q: 'Is my data private with Bozo?',
+    a: 'Local chats stay on your PC. Web search shares only your current question with Purili. With Claude, your message and the recent chat go to Anthropic. He hears your speakers as a loudness number, never your microphone. No telemetry, no analytics.',
   },
   {
     q: 'Windows says it protected my PC. Is that bad?',
-    a: `The installer has no Windows publisher certificate. Download it from the
-      official GitHub release and compare its SHA-256 checksum before installing.`,
+    a: 'The installer has no Windows publisher certificate. Download it from the official GitHub release and compare its SHA-256 checksum before installing.',
   },
   {
     q: 'Which versions of Windows?',
-    a: `Windows 10 or 11 on a 64-bit Intel or AMD PC. The installer includes
-      WebView2 for offline setup.`,
+    a: 'Windows 10 or 11 on a 64-bit Intel or AMD PC. The installer includes WebView2 for offline setup.',
   },
   {
-    q: 'How do I uninstall him?',
-    a: `Settings &rarr; Apps &rarr; Installed apps &rarr; Bozo &rarr; Uninstall, like
-      anything else. He installs per-user, so no admin password either way. His
-      settings and chat history live in your own AppData folder and can be deleted
-      alongside.`,
+    q: 'How do I uninstall Bozo?',
+    a: 'Settings, Apps, Installed apps, Bozo, Uninstall. He installs per user, so no admin password. His settings and chat history sit in your AppData folder.',
   },
 ];
 
+const arrow = '<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg>';
 ---
 
-<Base>
-  <!-- ----------------------------------------------------------- nav -->
-  <header class="nav">
-    <div class="wrap nav__inner">
-      <a class="nav__brand" href="#top">
-        <img src={`${BASE}favicon.png`} alt="" width="32" height="32" />
-        BOZO
-      </a>
-      <nav aria-label="Main">
-        <ul class="nav__links">
-          <li><a href="#features" class="nav__hide-sm">Features</a></li>
-          <li><a href="#faq" class="nav__hide-sm">FAQ</a></li>
-          {REPO_URL && <li><a href={REPO_URL}>GitHub</a></li>}
-          <li>
-            <a class="btn btn--small" href={downloadUrl ?? '#download'} data-download>Download</a>
-          </li>
-        </ul>
+<Base scripts>
+  <!-- type: software (site-kind software)
+       deal: hero centred, nav nav-centre, close close-word, footer footer-statement (ground sky),
+             rhythm dark-band (the sandbox), buttons arrow, mark ring set aside for the client's own
+             logo (Bozo's head), palette dealt soot-pale-lime set aside for Bozo's own sprite colours
+             (start.mjs brand: screen #0d1418, phosphor #f8d44d), pairing dealt host set aside for the
+             client's own pixel faces (Press Start 2P, VT323), radius sharp, then square like the sprite
+             effect fluted-glass behind the desktop in the hero window
+       moments: letters-assemble (#offline), iris-opens (#sandbox) -->
+  <header class="nav nav--centre">
+    <div class="wrap nav__bar">
+      <a class="skip-link" href="#top">Skip to content</a>
+      <a class="nav__logo" href="#top"><img class="nav__head" src={`${BASE}favicon.png`} alt="" width="32" height="32" /><span class="nav__word">Bozo</span></a>
+      <nav class="nav__links" aria-label="Main">
+        <div class="nav__item"><a class="nav__link" href="#brains">Brains</a></div>
+        <div class="nav__item"><a class="nav__link" href="#features">Features</a></div>
+        <div class="nav__item"><a class="nav__link" href="#sandbox">Sandbox</a></div>
+        <div class="nav__item"><a class="nav__link" href="#setup">Setup</a></div>
+        <div class="nav__item"><a class="nav__link" href="#faq">FAQ</a></div>
       </nav>
+      <div class="nav__actions">
+        {downloadUrl && <a class="btn btn--primary" href={downloadUrl} download={Boolean(local)} data-download>Download for Windows</a>}
+      </div>
+      <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+      </button>
     </div>
   </header>
 
-  <main id="main">
-    <!-- -------------------------------------------------------- hero -->
-    <section class="hero" id="top">
-      <div class="wrap">
-        <h1 class="hero__logo">BOZO</h1>
-        <p class="hero__tagline">{SITE.tagline}</p>
-
-        <div class="hero__stage">
-          <img class="hero__poster" src={`${BASE}bozo-wave.png`} width="192" height="192" alt="" />
-          <canvas
-            data-sprite
-            data-hero
-            data-animation="wave"
-            data-face="happy"
-            data-scale="4"
-            width="192"
-            height="192"
-            role="img"
-            aria-label="Bozo, a small teal and white pixel robot, waving"
-          ></canvas>
-        </div>
-
-        <div class="hero__cta" id="download">
-          {downloadUrl && <a class="btn" href={downloadUrl} download={Boolean(local)} data-download>Download for Windows</a>}
-          <p class="hero__meta" data-release-summary>{summary}</p>
-          <p class="hero__meta" data-platform-note hidden>
-            Windows only for now.{REPO_URL && <> <a href={REPO_URL}>Watch the repository</a> for other platforms.</>}
+  <main id="top">
+    <section class="hero hero--centred" data-enter aria-labelledby="hero-h">
+      <div class="wrap"><div class="hero-text">
+        <div class="hero__c">
+          {RELEASES_URL
+            ? <a class="pill" href={RELEASES_URL}><span data-release-summary>{summary}</span><span class="muted">Release notes</span></a>
+            : <p class="pill"><span data-release-summary>{summary}</span></p>}
+          <h1 id="hero-h">A robot pet for your Windows desktop</h1>
+          <p class="hero__lead">Bozo walks your taskbar, answers questions with a model that runs offline, reads his replies aloud and dances when music plays.</p>
+          <div class="btn-row">
+            {downloadUrl && <a class="btn btn--primary" href={downloadUrl} download={Boolean(local)} data-download>Download for Windows<Fragment set:html={arrow} /></a>}
+            <a class="btn btn--secondary" href="#sandbox">Try his moves</a>
+          </div>
+          <p class="hero__note" data-platform-note hidden>
+            Windows only for now.{REPO_URL && <> <a class="link" href={REPO_URL}>Watch the repository</a> for other platforms.</>}
           </p>
-          <a class="hero__secondary" href="#features">See what he can do</a>
+        </div>
+        <div class="hero__window" data-fx="fluted-glass" data-fx-seed="95">
+          <div class="ly-piece desk" data-ui role="img" aria-label="Bozo standing on the Windows taskbar beside his chat panel, saying that chat works offline">
+            <div class="desk__row">
+              <div class="bz-panel crt" data-ui>
+                <div class="bz-panel__bar"><b>Bozo</b><span>Built-in · offline</span></div>
+                <div class="bz-log" data-ly-steps="900">
+                  <div class="bz-msg bz-msg--user">Do you need the internet to chat?</div>
+                  <div class="bz-status" data-step>Qwen2.5 0.5B · on this PC</div>
+                  <div class="bz-msg bz-msg--bot" data-step>No. I run on your CPU, so chat works offline. Pick Web search when you want sources.</div>
+                </div>
+                <div class="bz-composer"><span>Say something…</span><b>Send</b></div>
+              </div>
+              <div class="desk__bozo">
+                <img class="hero__poster" src={`${BASE}bozo-wave.png`} width="192" height="192" alt="" />
+                <canvas data-sprite data-hero data-animation="wave" data-face="happy" data-scale="4" width="192" height="192"></canvas>
+              </div>
+            </div>
+            <div class="desk__bar"><i></i><i></i><i></i><i></i><span>Ctrl + Shift + B</span></div>
+          </div>
+        </div>
+      </div></div>
+    </section>
+
+    <section class="section" id="brains" aria-labelledby="brains-h">
+      <div class="wrap">
+        <div class="grid">
+          <h2 class="span-5" id="brains-h">Pick the brain Bozo thinks with</h2>
+          <div class="span-6 start-7 stack-4">
+            <p class="muted">Built-in runs Qwen on your CPU with no account. Web search sends only the question to Purili and answers with numbered sources. Claude and Ollama are optional.</p>
+            <a class="link" href={`${BASE}privacy/`}>Read the privacy policy</a>
+          </div>
+        </div>
+        <div class="ui app fill" data-visual role="img" aria-label="Bozo's settings with the Built-in brain chosen, beside a chat that answers from the web with two numbered sources">
+          <div class="app__pane app__pane--list">
+            <div class="bz-settings crt" data-ui>
+              <div class="bz-settings__title">Settings</div>
+              <div class="bz-group">Thinking</div>
+              <div class="bz-label">Brain</div>
+              <div class="bz-seg"><span class="is-on">Built-in</span><span>Claude</span><span>Ollama</span></div>
+              <div class="bz-note">Qwen runs on this PC. Web search shares only your question with Purili.</div>
+              <div class="bz-group">Voice</div>
+              <div class="bz-row"><span>Speak replies aloud</span><span class="bz-check"></span></div>
+              <div class="bz-group">Music</div>
+              <div class="bz-row"><span>Dance to what's playing</span><span class="bz-check is-on"></span></div>
+              <div class="bz-group">Behaviour</div>
+              <div class="bz-label">Activity</div>
+              <div class="bz-seg"><span>Calm</span><span class="is-on">Normal</span><span>Hyper</span></div>
+              <div class="bz-row"><span>Sleep after</span><span>5 minutes</span></div>
+            </div>
+          </div>
+          <div class="app__pane app__pane--open">
+            <div class="bz-panel bz-panel--wide crt" data-ui>
+              <div class="bz-panel__bar"><b>Bozo</b><span>Web search · Purili</span></div>
+              <div class="bz-log">
+                <div class="bz-msg bz-msg--user">How tall is the Eiffel Tower?</div>
+                <div class="bz-msg bz-msg--bot">About 330 metres to the tip of its antennas. It was 300 metres when it opened in 1889.<span class="bz-srcs"><span>1 toureiffel.paris</span><span>2 en.wikipedia.org</span></span></div>
+                <div class="bz-msg bz-msg--user">Can you dance to my playlist?</div>
+                <div class="bz-msg bz-msg--bot">Press play. I listen to your speakers, never your microphone, and dance on the beat.</div>
+                <div class="bz-msg bz-msg--user">Read that out loud next time.</div>
+                <div class="bz-msg bz-msg--bot">Turn on Speak replies aloud in Settings and I will.</div>
+              </div>
+              <div class="bz-composer"><span>Say something…</span><b>Web search</b><b>Send</b></div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ---------------------------------------------------- features -->
-    <section class="section section--raised" id="features">
+    <section class="section" id="offline" data-statement data-moment="letters-assemble" data-moment-opts='{"spread": 0.6}' aria-labelledby="offline-h">
       <div class="wrap">
-        <h2 class="section__title">What he does</h2>
+        <h2 class="mo-la__type" id="offline-h">Bozo chats offline</h2>
+        <p class="mo-la__sub">The installer brings Qwen2.5 0.5B and llama.cpp, so Bozo answers on your CPU with no account and no internet.</p>
+      </div>
+    </section>
 
-        {
-          features.map((feature) => (
-            <article class="feature" id={feature.id}>
-              <div class="feature__stage">
-                <canvas
-                  data-sprite
-                  data-animation={feature.animation}
-                  data-face={feature.face}
-                  data-scale="3"
-                  data-cycle={'cycle' in feature ? (feature.cycle as readonly string[]).join(',') : undefined}
-                  data-all-faces={'allFaces' in feature ? '' : undefined}
-                  width="144"
-                  height="144"
-                  role="img"
-                  aria-label={`Bozo: ${feature.name.toLowerCase()}`}
-                ></canvas>
-              </div>
-              <div class="feature__body">
+    <section class="section g2" id="features" aria-labelledby="features-h">
+      <div class="wrap">
+        <div class="group">
+          <div class="section-head">
+            <h2 id="features-h">What Bozo does all day. <span class="muted">Drawn from the app’s own sprites.</span></h2>
+          </div>
+          <div class="grid">
+            {features.slice(0, 2).map((feature, index) => (
+              <article class={`card card--row m-nolift ${index === 0 ? 'span-8' : 'span-4'}`} id={feature.id}>
                 <h3>{feature.name}</h3>
                 <p>{feature.copy}</p>
-                <div class="feature__controls">
-                  {'beep' in feature && (
-                    <button type="button" class="chip" data-beep>
-                      Play his beep
-                    </button>
-                  )}
-                  {'chiptune' in feature && (
-                    <button type="button" class="chip" data-chiptune aria-pressed="false">
-                      Play a tune
-                    </button>
-                  )}
+                <div class="panel panel--flush sprite-stage">
+                  <i class="floor" aria-hidden="true"></i>
+                  <canvas data-sprite data-animation={feature.animation} data-face={feature.face} data-scale={feature.scale}
+                    data-cycle={'cycle' in feature ? feature.cycle.join(',') : undefined}
+                    data-all-faces={'allFaces' in feature ? '' : undefined}
+                    width={48 * feature.scale} height={48 * feature.scale}
+                    role="img" aria-label={`Bozo: ${feature.name.toLowerCase()}`}></canvas>
                 </div>
+              </article>
+            ))}
+          </div>
+        </div>
+        <div class="grid">
+          {features.slice(2).map((feature) => (
+            <article class="card card--row m-nolift span-6" id={feature.id}>
+              <h3>{feature.name}</h3>
+              <p>{feature.copy}</p>
+              {'beep' in feature && <button type="button" class="btn btn--secondary card__play" data-beep>Play his beep</button>}
+              {'chiptune' in feature && <button type="button" class="btn btn--secondary card__play" data-chiptune aria-pressed="false">Play a tune</button>}
+              <div class="panel panel--flush sprite-stage">
+                <i class="floor" aria-hidden="true"></i>
+                <canvas data-sprite data-animation={feature.animation} data-face={feature.face} data-scale={feature.scale}
+                  data-all-faces={'allFaces' in feature ? '' : undefined}
+                  width={48 * feature.scale} height={48 * feature.scale}
+                  role="img" aria-label={`Bozo: ${feature.name.toLowerCase()}`}></canvas>
               </div>
             </article>
-          ))
-        }
+          ))}
+        </div>
       </div>
     </section>
 
-    <!-- ----------------------------------------------- boot sequence -->
-    <section class="section" id="start">
+    <section class="section ground-inverse" id="sandbox" data-moment="iris-opens" data-moment-opts='{"from": "base"}' aria-labelledby="sandbox-h">
       <div class="wrap">
-        <h2 class="section__title">Getting him running</h2>
-        <dl class="boot">
-          <div class="boot__line">
-            <dt>01</dt>
-            <dd>Run the Windows installer.</dd>
+        <div class="grid toy">
+          <div class="span-5 stack-4 toy__head">
+            <h2 id="sandbox-h">Try his {moves} moves and {faces} faces</h2>
+            <p>Pick a move and a face. These are the same sprites the desktop app draws, frame for frame.</p>
+            <p data-sprite-error hidden>The animation controls couldn’t load. Reload the page to try again.</p>
+            <noscript><p>Turn on JavaScript to try the animation controls.</p></noscript>
           </div>
-          <div class="boot__line">
-            <dt>02</dt>
-            <dd>
-              Choose a local model or enter your Anthropic API key.
-            </dd>
+          <div class="frame toy__stage span-6 start-7">
+            <i class="floor" aria-hidden="true"></i>
+            <canvas data-sprite data-toy data-animation="idle" data-face="neutral" data-scale="6" width="288" height="288"
+              role="img" aria-label="Bozo, doing the move and face you pick"></canvas>
           </div>
-          <div class="boot__line">
-            <dt>03</dt>
-            <dd>Double-click Bozo or press Ctrl + Shift + B to chat.</dd>
-          </div>
-        </dl>
-      </div>
-    </section>
-
-    <!-- ------------------------------------------------------- toy -->
-    <section class="section section--raised" id="sandbox">
-      <div class="wrap">
-        <h2 class="section__title">Poke him</h2>
-        <p class="lede">Pick a move and a face.</p>
-        <p data-sprite-error hidden>The animation controls couldn’t load. Reload the page to try again.</p>
-        <noscript>Enable JavaScript to try the animation controls.</noscript>
-
-        <div class="toy">
-          <div class="toy__stage">
-            <canvas
-              data-sprite
-              data-toy
-              data-animation="idle"
-              data-face="neutral"
-              data-scale="3"
-              width="144"
-              height="144"
-              role="img"
-              aria-label="Bozo, responding to the controls beside him"
-            ></canvas>
-          </div>
-
-          <div>
+          <div class="span-5 stack-4 toy__controls">
             <div class="toy__group">
               <span class="toy__legend" id="toy-anims">Moves</span>
               <div class="chips" role="group" aria-labelledby="toy-anims" data-toy-animations></div>
@@ -261,42 +257,101 @@ const faqs = [
       </div>
     </section>
 
-    <!-- ------------------------------------------------------- faq -->
-    <section class="section" id="faq">
+    <section class="section" id="setup" aria-labelledby="setup-h">
       <div class="wrap">
-        <h2 class="section__title">Questions</h2>
-        <div class="faq">
-          {
-            faqs.map((item) => (
-              <details>
-                <summary>{item.q}</summary>
-                <p set:html={item.a} />
-              </details>
-            ))
-          }
+        <div class="section-head">
+          <h2 id="setup-h">Get Bozo running in 3 steps. <span class="muted">No admin password needed.</span></h2>
+        </div>
+        <div class="grid">
+          <article class="card card--row m-nolift span-4">
+            <span class="step-num">1</span>
+            <h3>Run the installer</h3>
+            <p>It installs for your user only and brings everything Bozo needs to chat offline.</p>
+            <div class="panel panel--flush step-stage" role="img" aria-label="The Bozo installer with the app, the Qwen model and WebView2 ready">
+              <div class="bz-setup bz-setup--window crt" data-ui aria-hidden="true">
+                <div class="bz-setup__title">Bozo Setup</div>
+                <div class="bz-row"><span>Bozo app</span><span>Ready</span></div>
+                <div class="bz-row"><span>Qwen2.5 0.5B model</span><span>Ready</span></div>
+                <div class="bz-row"><span>WebView2 runtime</span><span>Ready</span></div>
+                <div class="bz-meter"><i></i></div>
+              </div>
+            </div>
+          </article>
+          <article class="card card--row m-nolift span-4">
+            <span class="step-num">2</span>
+            <h3>Pick his brain</h3>
+            <p>Built-in works offline. Claude needs your Anthropic API key. Ollama runs a larger local model.</p>
+            <div class="panel panel--flush step-stage" role="img" aria-label="The Brain setting with Built-in chosen">
+              <div class="bz-setup bz-setup--window crt" data-ui aria-hidden="true">
+                <div class="bz-group">Thinking</div>
+                <div class="bz-label">Brain</div>
+                <div class="bz-seg"><span class="is-on">Built-in</span><span>Claude</span><span>Ollama</span></div>
+                <div class="bz-note">You can switch later in Settings.</div>
+              </div>
+            </div>
+          </article>
+          <article class="card card--row m-nolift span-4">
+            <span class="step-num">3</span>
+            <h3>Press Ctrl + Shift + B</h3>
+            <p>Or double-click Bozo. His chat opens beside him on the taskbar.</p>
+            <div class="panel panel--flush step-stage" role="img" aria-label="The keys Ctrl, Shift and B">
+              <div class="keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>B</kbd></div>
+            </div>
+          </article>
         </div>
       </div>
     </section>
 
+    <section class="section" id="faq" aria-labelledby="faq-h">
+      <div class="wrap">
+        <div class="grid">
+          <div class="span-5 stack-4">
+            <h2 id="faq-h">Questions before you install</h2>
+            <p class="muted">The awkward one about Windows SmartScreen is here too.</p>
+            {REPO_URL && <a class="link" href={`${REPO_URL}/issues`}>Ask on GitHub</a>}
+            <div class="panel panel--flush sprite-stage faq__bozo">
+              <i class="floor" aria-hidden="true"></i>
+              <canvas data-sprite data-animation="think" data-face="loading" data-scale="3" width="144" height="144"
+                role="img" aria-label="Bozo thinking"></canvas>
+            </div>
+          </div>
+          <div class="faq span-6 start-7">
+            {faqs.map((item) => (
+              <div class="faq__item">
+                <h3>{item.q}</h3>
+                <p>{item.a}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
-  <!-- ------------------------------------------------------- footer -->
-  <footer class="foot">
-    <div class="wrap foot__inner">
-      <div>
-        <span class="foot__model">{SITE.modelNumber}</span>
-        <span class="note"> &copy; {new Date().getFullYear()} Bozo</span>
+  <footer class="footer closing footer--statement" id="contact" aria-labelledby="close-h">
+    <div class="wrap">
+      <div class="closing__cta close--word">
+        <div class="section-head--split">
+          <div><h2 id="close-h">Put Bozo on your taskbar</h2><p class="t-lead">Free for Windows 10 and 11. Installs without an admin password.</p></div>
+          {downloadUrl && <a class="btn btn--primary" href={downloadUrl} download={Boolean(local)} data-download>Download for Windows<Fragment set:html={arrow} /></a>}
+        </div>
+        <p class="close__word" aria-hidden="true">BOZO</p>
       </div>
-      <ul class="foot__links">
-        {REPO_URL && <li><a href={REPO_URL}>GitHub</a></li>}
-        <li><a href={`${BASE}privacy/`}>Privacy</a></li>
-        {RELEASES_URL && <li><a href={RELEASES_URL}>Releases</a></li>}
-        <li>
-          <button type="button" class="chip" data-crt-toggle aria-pressed="true">
-            Scanlines
-          </button>
-        </li>
-      </ul>
+      <div class="closing__links">
+        <div class="grid">
+          <div class="span-4 stack-4">
+            <a class="nav__logo" href="#top"><img class="nav__head" src={`${BASE}favicon.png`} alt="" width="32" height="32" loading="lazy" />Bozo</a>
+            <p class="footer__lede">A pixel robot pet for Windows. Model {SITE.modelNumber}.</p>
+          </div>
+          {REPO_URL && (
+            <div class="span-2 start-9 footer__col"><h3>Project</h3><ul><li><a href={REPO_URL}>GitHub</a></li><li><a href={RELEASES_URL}>Releases</a></li></ul></div>
+          )}
+          <div class="span-2 start-11 footer__col"><h3>Display</h3><ul><li><button type="button" class="chip" data-crt-toggle aria-pressed="true">Scanlines</button></li></ul></div>
+        </div>
+        <div class="footer__legal">
+          <span>&copy; {new Date().getFullYear()} Bozo &nbsp; <a href={`${BASE}privacy/`}>Privacy</a></span>
+        </div>
+      </div>
     </div>
   </footer>
 

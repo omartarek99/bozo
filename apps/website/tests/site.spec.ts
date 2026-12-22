@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
   await page.route(api, route => route.fulfill({ json: release }));
 });
 
-test('refreshes both Windows download links and keeps the platform notice', async ({ page }) => {
+test('refreshes every Windows download link and keeps the platform notice', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'userAgentData', { value: { platform: 'macOS' } });
     Object.defineProperty(navigator, 'userAgent', { value: 'Browser on Macintosh' });
@@ -33,7 +33,7 @@ for (const situation of ['offline', 'no Windows installer']) {
     await page.route(api, route => situation === 'offline'
       ? route.abort() : route.fulfill({ json: { ...release, assets: release.assets.slice(0, 3) } }));
     await page.goto('./');
-    await expect(page.getByRole('link', { name: 'Download for Windows' })).toHaveAttribute('href', repo + '/releases');
+    for (const link of await page.getByRole('link', { name: 'Download for Windows' }).all()) await expect(link).toHaveAttribute('href', repo + '/releases');
   });
 }
 
@@ -41,7 +41,7 @@ test('ships the build-time download, metadata and working assets without JavaScr
   const page = await browser.newPage({ javaScriptEnabled: false });
   await page.goto('http://127.0.0.1:4178/bozo/');
   await expect(page.locator('[data-release-summary]')).toHaveText('v1.0.0 · 3.0 MB · 10 Jun 2026');
-  await expect(page.getByRole('link', { name: 'Download for Windows' })).toHaveAttribute('href', /v1\.0\.0\/Bozo_1\.0\.0_x64-setup\.exe$/);
+  for (const link of await page.getByRole('link', { name: 'Download for Windows' }).all()) await expect(link).toHaveAttribute('href', /v1\.0\.0\/Bozo_1\.0\.0_x64-setup\.exe$/);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://bozo-fixture.github.io/bozo/');
   await expect(page.locator('[property="og:image"]')).toHaveAttribute('content', 'https://bozo-fixture.github.io/bozo/og.png');
   for (const file of ['favicon.png', 'og.png', 'bozo-wave.png', 'sprites/bozo-sheet.png']) {
@@ -92,7 +92,7 @@ test('keeps the download usable when sprite loading fails', async ({ page }) => 
   await page.goto('./');
   await expect(page.locator('[data-sprite-error]')).toBeVisible();
   await expect(page.locator('[data-chiptune]')).toBeDisabled();
-  await expect(page.getByRole('link', { name: 'Download for Windows' })).toHaveAttribute('href', installer);
+  for (const link of await page.getByRole('link', { name: 'Download for Windows' }).all()) await expect(link).toHaveAttribute('href', installer);
   expect(errors).toEqual([]);
 });
 
@@ -101,17 +101,15 @@ for (const width of [360, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('./');
     await expect(page.getByRole('group', { name: 'Faces' }).getByRole('button', { name: 'happy', exact: true })).toBeAttached();
-    // §6.2 section 6, and §6.1's nav link to it. Each answer is a disclosure
-    // so the section stays short until someone wants the detail.
+    // §6.2 section 6, and §6.1's nav link to it. Every answer is open: five short ones fit their screen.
     await expect(page.locator('a[href="#faq"]')).toHaveCount(1);
-    await expect(page.locator('#faq details')).toHaveCount(5);
-    const smartScreen = page.locator('#faq summary', { hasText: 'protected my PC' });
-    await expect(smartScreen).toBeVisible();
-    await smartScreen.click();
+    await expect(page.locator('#faq .faq__item')).toHaveCount(5);
+    await expect(page.locator('#faq h3', { hasText: 'protected my PC' })).toBeVisible();
     await expect(page.getByText(/compare its SHA-256 checksum/i)).toBeVisible();
     const dimensions = await page.evaluate(() => ({
       width: document.documentElement.scrollWidth,
-      scales: Array.from(document.querySelectorAll('canvas'), canvas => canvas.getBoundingClientRect().width / 48),
+      // the sprite canvases only: the hero's glass effect is a WebGL canvas sized to its window
+      scales: Array.from(document.querySelectorAll('canvas[data-sprite], canvas[data-toy]'), canvas => canvas.getBoundingClientRect().width / 48),
     }));
     expect(dimensions.width).toBeLessThanOrEqual(width);
     expect(dimensions.scales.every(Number.isInteger)).toBe(true);
