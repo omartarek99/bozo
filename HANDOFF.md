@@ -69,11 +69,28 @@ Be sceptical of anything below until you have seen it yourself.
 
 ---
 
+## Built-in model benchmark
+
+Measured on this repo's bundled payload (Qwen2.5 0.5B, llama.cpp CPU, 4
+threads, the app's own launch flags and prompt): cold start 0.5 s, first word
+0.05 s, about 80 tokens/s, a few-sentence reply in under 1 s.
+
+Before the worked examples in `openai.rs`, the model wrote only its mood
+marker for 5 of 9 test questions, so the user saw nothing. With them, and
+temperature 0.2, all 9 got a visible answer, the same one run to run:
+17 × 23 = 391, the date, Canberra, the apples puzzle, a refused prompt-injection.
+A missing marker now falls back to `guess_feeling` on the user's words, so
+"I'm so sad today" still gets a sad face.
+
 ## Known gaps and rough edges
 
-- **Full-screen detection is not implemented.** §5.1 and the QA checklist want
-  Bozo to hide during full-screen games and video. He does not. This is the
-  largest missing behaviour.
+- **Full-screen hiding is system-wide.** `pet::spawn_fullscreen_watch` hides
+  Bozo while `SHQueryUserNotificationState` reports a full-screen game, video
+  or presentation, and brings him back after. A full-screen window on one
+  monitor also hides him on the other. Not yet checked against a real game.
+- **The built-in 0.5B model still invents live facts.** Asked for the Doha
+  weather without Web search, it makes one up. A larger model does not fit the
+  450 MiB installer budget; the empty state points people to Web search.
 - **M7, push-to-talk, does not exist.** Marked stretch in the spec. The design
   stands: local Whisper via `whisper-rs`, tiny.en downloaded on first use,
   audio never leaving the machine.
@@ -99,12 +116,9 @@ Be sceptical of anything below until you have seen it yourself.
    is guesswork until this happens.
 2. **Set the repository and ship v0.1.0 as a draft.** The pipeline is built and
    untested end to end; find out now, not during a real release.
-3. **Full-screen detection.** `SHQueryUserNotificationState` plus a
-   foreground-window bounds check. Bozo sitting on top of a game is the most
-   likely reason someone uninstalls him.
-4. **The rotating log file.** The first support question will be unanswerable
+3. **The rotating log file.** The first support question will be unanswerable
    without it.
-5. **M7, push-to-talk**, if the voice features prove popular.
+4. **M7, push-to-talk**, if the voice features prove popular.
 
 ## Further out
 

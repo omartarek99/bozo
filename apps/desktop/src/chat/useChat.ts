@@ -41,6 +41,7 @@ export interface UseChat {
   error: ChatError | null;
   loaded: boolean;
   send: (text: string, webSearch?: boolean) => void;
+  retry: () => void;
   stop: () => void;
   clear: () => void;
   dismissError: () => void;
@@ -176,6 +177,27 @@ export function useChat(model: string | null, provider: ProviderSelection): UseC
     };
   }, [resetStream]);
 
+  // Whether the turn in flight asked for web search, so a retry asks the same.
+  const webSearchRef = useRef(false);
+
+  const dispatch = useCallback(
+    (history: StoredMessage[], webSearch: boolean) => {
+      webSearchRef.current = webSearch;
+      setError(null);
+      setStatus('thinking');
+      setStreaming({ ...EMPTY_STREAM });
+      void sendMessage(toApiMessages(contextWindow(history)), model, provider, webSearch).catch(() => {
+        setError({
+          kind: 'api_error',
+          message: "Something went wrong on my end. Beep.",
+          retryable: true,
+        });
+        resetStream();
+      });
+    },
+    [model, provider, resetStream],
+  );
+
   const send = useCallback(
     (text: string, webSearch = false) => {
       const trimmed = text.trim();
@@ -194,22 +216,18 @@ export function useChat(model: string | null, provider: ProviderSelection): UseC
 
       const next = [...messagesRef.current, userMessage];
       setMessages(next);
-      setError(null);
-      setStatus('thinking');
-      setStreaming({ ...EMPTY_STREAM });
       void append(userMessage).catch(() => {});
-
-      void sendMessage(toApiMessages(contextWindow(next)), model, provider, webSearch).catch(() => {
-        setError({
-          kind: 'api_error',
-          message: "Something went wrong on my end. Beep.",
-          retryable: true,
-        });
-        resetStream();
-      });
+      dispatch(next, webSearch);
     },
-    [model, provider, status, resetStream],
+    [status, dispatch],
   );
+
+  /** Ask again after a failed turn, without repeating the user's message. */
+  const retry = useCallback(() => {
+    const history = messagesRef.current;
+    if (status !== 'idle' || history.at(-1)?.role !== 'user') return;
+    dispatch(history, webSearchRef.current);
+  }, [status, dispatch]);
 
   const stop = useCallback(() => {
     // The local search and stream share one cancellation flag. Wait for the
@@ -225,5 +243,5 @@ export function useChat(model: string | null, provider: ProviderSelection): UseC
 
   const dismissError = useCallback(() => setError(null), []);
 
-  return { messages, streaming, status, error, loaded, send, stop, clear, dismissError };
+  return { messages, streaming, status, error, loaded, send, retry, stop, clear, dismissError };
 }

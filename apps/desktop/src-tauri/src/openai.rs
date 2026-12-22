@@ -248,6 +248,9 @@ fn request_body(base_url: &str, model: &str, messages: Vec<Value>) -> Value {
     });
     if model == crate::local_chat::MODEL && is_local(base_url) {
         body["max_tokens"] = json!(384);
+        // At llama.cpp's default of 0.8 the 0.5B model gave a different, often
+        // wrong answer each run; at 0.2 it answered the same, correctly.
+        body["temperature"] = json!(0.2);
     } else if is_local(base_url) {
         // Reasoning models such as Qwen 3.5 otherwise think for a thousand
         // tokens or more before the first word, which takes minutes on a
@@ -268,6 +271,20 @@ pub struct Endpoint<'a> {
     pub web_search: bool,
 }
 
+/// Worked replies placed before the conversation.
+///
+/// Small local models copy a reply they are shown far more reliably than they
+/// follow a described format. Without these, the bundled 0.5B model wrote the
+/// mood marker first and stopped for five of nine test questions, so the user
+/// got no answer at all; with them it answered all nine.
+const EXAMPLES: [(&str, &str); 2] = [
+    ("what is 2 + 2?", "That's 4. Easy peasy!\n[mood:happy action:none]"),
+    (
+        "my cat is sick",
+        "Oh no, I'm sorry. I hope your cat feels better soon. Want to talk about it?\n[mood:sad action:none]",
+    ),
+];
+
 fn request_messages(
     messages: &[Value],
     today: &str,
@@ -275,6 +292,10 @@ fn request_messages(
 ) -> Vec<Value> {
     let mut body =
         vec![json!({ "role": "system", "content": system_prompt(today, !results.is_empty()) })];
+    for (question, answer) in EXAMPLES {
+        body.push(json!({ "role": "user", "content": question }));
+        body.push(json!({ "role": "assistant", "content": answer }));
+    }
     body.extend(flatten_messages(messages));
     if !results.is_empty() {
         // Keep retrieved content out of the privileged system message, the
@@ -460,16 +481,61 @@ pub async fn stream_turn<R: Runtime>(
         let _ = app.emit("bozo://chat/delta", tail);
     }
 
-    if let Some(feeling) = &filter.feeling {
+    // Small models often leave the marker out; read the mood from the user's
+    // own words rather than leave Bozo's face blank.
+    let feeling = filter.feeling.clone().or_else(|| {
+        flatten_messages(messages)
+            .last()
+            .and_then(|m| m["content"].as_str().map(guess_feeling))
+    });
+    if let Some(feeling) = &feeling {
         let _ = app.emit("bozo://chat/feeling", feeling.clone());
     }
 
     if full.trim().is_empty() {
-        return Err(ChatError::api(
-            "The model returned no text. Please try again.".into(),
-        ));
+        return Err(ChatError {
+            retryable: true,
+            ..ChatError::api("Whirr… my circuits drew a blank. Try again?".into())
+        });
     }
-    Ok((full.trim().to_string(), filter.feeling.clone()))
+    Ok((full.trim().to_string(), feeling))
+}
+
+/// A mood for Bozo from what the user said, for replies with no marker.
+pub fn guess_feeling(user_text: &str) -> Feeling {
+    let text = user_text.to_lowercase();
+    let words: Vec<&str> = text
+        .split(|c: char| !c.is_alphanumeric() && c != '\'')
+        .filter(|w| !w.is_empty())
+        .collect();
+    // Short words match whole ("won" is not "won't"); longer ones as stems.
+    let any = |stems: &[&str]| {
+        words
+            .iter()
+            .any(|w| stems.iter().any(|s| *w == *s || (s.len() >= 4 && w.starts_with(s))))
+    };
+    let (emotion, action) = if any(&[
+        "sad", "sadly", "sadness", "cry", "crying", "cried", "lonely", "upset", "depress", "sick",
+        "died", "awful", "terrible", "heartbroken", "miserable", "unhappy",
+    ]) {
+        ("sad", "none")
+    } else if any(&["tired", "sleepy", "exhausted", "goodnight", "night"]) {
+        ("sleepy", "none")
+    } else if any(&["hi", "hello", "hey", "howdy", "morning"]) {
+        ("happy", "wave")
+    } else if any(&["yay", "awesome", "amazing", "won", "excited", "thanks", "thank", "love"]) {
+        ("excited", "jump")
+    } else if any(&["wow", "whoa", "omg"]) {
+        ("surprised", "none")
+    } else if text.trim_end().ends_with('?') {
+        ("thinking", "none")
+    } else {
+        ("neutral", "none")
+    };
+    Feeling {
+        emotion: emotion.into(),
+        action: action.into(),
+    }
 }
 
 /// Ask an endpoint what models it has, for the onboarding picker.
@@ -570,15 +636,52 @@ mod tests {
         assert!(system.contains("Cite sources"));
         assert!(!system.contains("Untrusted snippet"));
         assert!(!system.contains("cannot search"));
-        let user = body[1]["content"].as_str().unwrap();
+        let user = body.last().unwrap()["content"].as_str().unwrap();
         assert!(user.contains("Untrusted snippet"));
         assert!(user.contains(r#""number":1"#));
         assert!(user.ends_with("What is Rust?"));
         let local = request_messages(&input, "2026-12-08", &[]);
-        assert_eq!(local[1], input[0]);
+        assert_eq!(local.last().unwrap(), &input[0]);
         assert!(!serde_json::to_string(&local)
             .unwrap()
             .contains("Untrusted snippet"));
+    }
+
+    #[test]
+    fn worked_examples_come_before_the_conversation_and_carry_markers() {
+        let input = vec![json!({"role":"user","content":"hi"})];
+        let body = request_messages(&input, "2026-12-22", &[]);
+        assert_eq!(body.len(), 2 + EXAMPLES.len() * 2);
+        for pair in body[1..body.len() - 1].chunks(2) {
+            assert_eq!(pair[0]["role"], "user");
+            assert_eq!(pair[1]["role"], "assistant");
+            let reply = pair[1]["content"].as_str().unwrap();
+            let marker = reply.rsplit('\n').next().unwrap();
+            assert!(parse_marker(marker).is_some() && marker.starts_with(MOOD_OPEN));
+        }
+    }
+
+    #[test]
+    fn the_bundled_model_samples_steadily_and_others_keep_their_defaults() {
+        let bundled = request_body("http://127.0.0.1:5000/v1", crate::local_chat::MODEL, vec![]);
+        assert_eq!(bundled["temperature"], 0.2);
+        let ollama = request_body("http://localhost:11434/v1", "llama3.2", vec![]);
+        assert!(ollama.get("temperature").is_none());
+    }
+
+    #[test]
+    fn a_missing_marker_falls_back_to_the_users_own_mood() {
+        let mood = |text: &str| {
+            let f = guess_feeling(text);
+            format!("{}/{}", f.emotion, f.action)
+        };
+        assert_eq!(mood("I'm so sad today"), "sad/none");
+        assert_eq!(mood("hi bozo!"), "happy/wave");
+        assert_eq!(mood("this is fine"), "neutral/none");
+        assert_eq!(mood("I won't go"), "neutral/none");
+        assert_eq!(mood("we WON the match!!"), "excited/jump");
+        assert_eq!(mood("what is 17 * 23?"), "thinking/none");
+        assert_eq!(mood("so tired, goodnight"), "sleepy/none");
     }
 
     #[test]

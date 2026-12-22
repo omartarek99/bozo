@@ -136,18 +136,137 @@ body {
 
 .empty {
   margin: auto 0;
-  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
   text-align: center;
 }
 
+.empty__hello {
+  margin: 0;
+  font-family: 'Press Start 2P', VT323, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--phosphor);
+  text-shadow: 0 0 8px rgba(248, 212, 77, 0.35);
+}
+
+.empty__hint {
+  margin: 0 0 4px;
+  max-width: 30ch;
+  color: var(--muted);
+}
+
+.suggestions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip--suggest {
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 8px;
+  font-size: 15px;
+  line-height: 1.15;
+  white-space: normal;
+  text-align: left;
+  color: var(--ink);
+  transition: transform 120ms ease-out, background-color 120ms ease-out;
+}
+
+.chip--suggest:hover,
+.chip--suggest:focus-visible {
+  transform: translateY(-2px);
+}
+
+.chip--suggest:active {
+  transform: translateY(1px);
+}
+
 .msg {
+  position: relative;
   max-width: 100%;
+  animation: msg-in 180ms ease-out;
+}
+
+@keyframes msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.msg__who {
+  display: block;
+  font-size: 13px;
+  line-height: 1;
+  margin-bottom: 3px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.msg--user .msg__who {
+  padding-left: 12px;
 }
 
 .msg__text {
   margin: 0;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.msg__text p,
+.msg__text ul,
+.msg__text ol,
+.msg__text pre {
+  margin: 0;
+}
+
+.msg__text > * + * {
+  margin-top: 6px;
+}
+
+p.msg__text,
+.msg__text p,
+.msg__text li {
+  white-space: pre-wrap;
+}
+
+.msg__text ul,
+.msg__text ol {
+  padding-left: 20px;
+}
+
+.msg__text strong {
+  font-weight: normal;
+  color: #fff3b8;
+}
+
+.msg__text code {
+  font: inherit;
+  color: var(--teal);
+  background: var(--screen-deep);
+  padding: 0 3px;
+}
+
+.msg__text pre {
+  padding: 6px 8px;
+  background: var(--screen-deep);
+  border: 2px solid var(--teal-dim);
+  overflow-x: auto;
+  white-space: pre;
+  text-shadow: none;
+}
+
+.msg__text pre code {
+  padding: 0;
+  background: none;
 }
 
 /* The user speaks in teal; Bozo answers in the yellow of his own eyes. */
@@ -162,10 +281,84 @@ body {
   text-shadow: 0 0 6px rgba(248, 212, 77, 0.28);
 }
 
+.cite {
+  font: inherit;
+  color: var(--teal);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-shadow: none;
+}
+
+.cite:hover,
+.cite:focus-visible {
+  color: var(--screen-deep);
+  background: var(--teal);
+}
+
+/* Copy shows on hover, like ChatGPT's and Claude's message actions, and on focus. */
+.msg__copy {
+  position: absolute;
+  top: -2px;
+  right: 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--muted);
+  background: var(--screen);
+  border: 1px solid var(--teal-dim);
+  padding: 0 6px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+
+.msg:hover .msg__copy,
+.msg__copy:focus-visible {
+  opacity: 1;
+}
+
+.msg__copy:hover {
+  color: var(--teal);
+}
+
+.msg__copy:focus-visible,
+.cite:focus-visible {
+  outline: 2px solid var(--phosphor);
+  outline-offset: 1px;
+}
+
 .msg__status {
   margin: 0;
   color: var(--muted);
   font-style: normal;
+}
+
+.dots i {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-left: 3px;
+  background: currentColor;
+  animation: dot 1s steps(1, end) infinite;
+}
+
+.dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes dot {
+  0%,
+  60% {
+    opacity: 0.25;
+  }
+  30% {
+    opacity: 1;
+  }
 }
 
 .caret {
@@ -232,6 +425,11 @@ body {
   margin: 0 0 6px;
 }
 
+.alert__actions {
+  display: flex;
+  gap: 6px;
+}
+
 /* ----------------------------------------------------------- the composer */
 
 .composer {
@@ -260,6 +458,10 @@ body {
   background: var(--screen);
   border: 2px solid var(--teal-dim);
   padding: 4px 6px;
+  /* Grows with the message up to six lines, then scrolls. */
+  field-sizing: content;
+  min-height: calc(2lh + 12px);
+  max-height: calc(6lh + 12px);
 }
 
 .composer__input::placeholder {
@@ -322,6 +524,27 @@ body {
 .btn--quiet:active:not(:disabled) {
   border-bottom-width: 2px;
   transform: translateY(1px);
+}
+
+/* A toggle reads as lit when on, so its state needs no second word. */
+.btn--toggle[aria-pressed='true'] {
+  color: var(--screen-deep);
+  background: var(--teal);
+}
+
+.btn--toggle[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--bezel-hi);
+}
+
+.btn--danger,
+.btn--danger:hover:not(:disabled) {
+  color: var(--screen-deep);
+  background: var(--danger);
+  border-color: var(--outline);
+}
+
+.btn--icon {
+  padding-inline: 8px;
 }
 
 .composer__search {
@@ -492,8 +715,18 @@ body {
 /* --------------------------------------------------------- reduced motion */
 
 @media (prefers-reduced-motion: reduce) {
-  .caret {
+  .caret,
+  .msg,
+  .dots i {
     animation: none;
+  }
+  .dots i {
+    opacity: 1;
+  }
+  .chip--suggest:hover,
+  .chip--suggest:focus-visible,
+  .chip--suggest:active {
+    transform: none;
   }
   .btn:active:not(:disabled) {
     transform: none;
