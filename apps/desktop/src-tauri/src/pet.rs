@@ -274,6 +274,66 @@ pub fn set_pet_visible<R: Runtime>(
     Ok(())
 }
 
+/* ---------------------------------------------------------- full-screen duck */
+
+/// What the full-screen watch should do this tick.
+#[derive(Debug, PartialEq)]
+enum Duck {
+    Hide,
+    Show,
+    Stay,
+}
+
+/// Hide for full-screen games and video (§5.1), and come back after.
+///
+/// `ducked` is whether this watch hid him. The user's own Hide always wins: a
+/// Bozo they hid is never brought back, and one they show again mid-game stays.
+fn duck_step(fullscreen: bool, user_hidden: bool, ducked: &mut bool) -> Duck {
+    match (fullscreen, *ducked) {
+        (true, false) if !user_hidden => {
+            *ducked = true;
+            Duck::Hide
+        }
+        (false, true) => {
+            *ducked = false;
+            if user_hidden {
+                Duck::Stay
+            } else {
+                Duck::Show
+            }
+        }
+        _ => Duck::Stay,
+    }
+}
+
+pub fn spawn_fullscreen_watch<R: Runtime>(app: AppHandle<R>) {
+    std::thread::spawn(move || {
+        let mut ducked = false;
+        loop {
+            std::thread::sleep(Duration::from_secs(1));
+            let (Some(state), Some(window)) =
+                (app.try_state::<PetState>(), app.get_webview_window(PET_LABEL))
+            else {
+                continue;
+            };
+            let user_hidden = state.hidden.load(Ordering::Relaxed);
+            let visible = match duck_step(sys::fullscreen_active(), user_hidden, &mut ducked) {
+                Duck::Hide => {
+                    let _ = window.hide();
+                    false
+                }
+                Duck::Show => {
+                    let _ = window.show();
+                    true
+                }
+                Duck::Stay => continue,
+            };
+            // Pauses or resumes the frontend's render loop, as the tray's Hide does.
+            let _ = app.emit("bozo://visibility", visible);
+        }
+    });
+}
+
 /* -------------------------------------------------------------- cursor watch */
 
 /// Start the background thread that drives click-through.
@@ -362,7 +422,7 @@ pub fn spawn_cursor_watch<R: Runtime>(app: AppHandle<R>) {
 
 #[cfg(test)]
 mod tests {
-    use super::PetBounds;
+    use super::{duck_step, Duck, PetBounds};
 
     #[test]
     fn full_body_including_feet_at_every_sprite_size_and_dpi() {
@@ -385,6 +445,23 @@ mod tests {
                 assert!(!bounds.hit(1.0, 0.99));
             }
         }
+    }
+
+    #[test]
+    fn full_screen_hides_bozo_and_the_users_own_hide_always_wins() {
+        let mut ducked = false;
+        // A game goes full screen, then ends: hidden, then back.
+        assert_eq!(duck_step(true, false, &mut ducked), Duck::Hide);
+        assert_eq!(duck_step(true, false, &mut ducked), Duck::Stay);
+        assert_eq!(duck_step(false, false, &mut ducked), Duck::Show);
+        assert_eq!(duck_step(false, false, &mut ducked), Duck::Stay);
+        // Hidden from the tray: a game never brings him back afterwards.
+        assert_eq!(duck_step(true, true, &mut ducked), Duck::Stay);
+        assert_eq!(duck_step(false, true, &mut ducked), Duck::Stay);
+        // Hidden by the watch, then by the user mid-game: stays hidden.
+        assert_eq!(duck_step(true, false, &mut ducked), Duck::Hide);
+        assert_eq!(duck_step(false, true, &mut ducked), Duck::Stay);
+        assert!(!ducked);
     }
 
     #[test]

@@ -93,6 +93,24 @@ mod imp {
             0
         }
     }
+
+    /// True while a full-screen game, video or presentation has the screen.
+    ///
+    /// The same signal Windows uses to hold back its own notifications.
+    /// ponytail: system-wide, so a full-screen window on one monitor hides
+    /// Bozo on the other too; compare monitors if anyone minds.
+    pub fn fullscreen_active() -> bool {
+        use windows::Win32::UI::Shell::{
+            SHQueryUserNotificationState, QUNS_BUSY, QUNS_PRESENTATION_MODE,
+            QUNS_RUNNING_D3D_FULL_SCREEN,
+        };
+        // SAFETY: no arguments and no preconditions.
+        unsafe { SHQueryUserNotificationState() }.is_ok_and(|state| {
+            state == QUNS_BUSY
+                || state == QUNS_RUNNING_D3D_FULL_SCREEN
+                || state == QUNS_PRESENTATION_MODE
+        })
+    }
 }
 
 #[cfg(not(windows))]
@@ -110,9 +128,13 @@ mod imp {
     pub fn idle_millis() -> u64 {
         0
     }
+
+    pub fn fullscreen_active() -> bool {
+        false
+    }
 }
 
-pub use imp::{cursor_position, idle_millis, work_area_at};
+pub use imp::{cursor_position, fullscreen_active, idle_millis, work_area_at};
 
 #[cfg(test)]
 mod tests {

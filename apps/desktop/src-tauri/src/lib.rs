@@ -127,6 +127,7 @@ pub fn run() {
 
             tray::build(&handle)?;
             pet::spawn_cursor_watch(handle.clone());
+            pet::spawn_fullscreen_watch(handle.clone());
 
             // Built now, hidden, so a click on Bozo only has to show it.
             let _ = chat_window::prepare_menu(&handle);
