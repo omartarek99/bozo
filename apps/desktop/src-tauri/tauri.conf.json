@@ -76,7 +76,7 @@
         "languages": ["English"]
       },
       "webviewInstallMode": {
-        "type": "offlineInstaller",
+        "type": "embedBootstrapper",
         "silent": true
       }
     },

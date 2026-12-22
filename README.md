@@ -29,8 +29,8 @@ the one on the corresponding GitHub release.
 
 Double-click Bozo to open chat.
 
-- **Built-in** runs Qwen2.5 0.5B on your CPU. The installer includes the model,
-  llama.cpp and offline WebView2 setup. Press Enter to chat offline or select
+- **Built-in** runs Qwen2.5 0.5B on your CPU. The installer includes the model
+  and llama.cpp. Press Enter to chat offline or select
   **Web search** to send the current question to Purili for numbered sources.
 - **Ollama** lets you select a larger local model in Settings.
 

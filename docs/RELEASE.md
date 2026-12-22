@@ -175,6 +175,9 @@ a local build. Without that file the page still works and explains the missing d
 Use PowerShell 7 and Visual Studio Build Tools with the x64 VC redistributable files.
 The Tauri build hook stages a pinned CPU runtime, licenses and Qwen model under
 the ignored offline directory. Only the build machine needs network access.
-The signed Windows release job checks a 650 MiB installer limit. Test a clean
-install with networking off, no Ollama process and no API key. Open chat,
+The signed Windows release job checks a 650 MiB installer limit. The installer
+carries the WebView2 bootstrapper, not Microsoft's offline WebView2 installer
+(about 180 MB, which pushed v0.2.0 to 668 MiB): Windows 11 and current Windows 10
+already have WebView2, and the bootstrapper downloads it only where it is missing.
+Test a clean install on a PC that has WebView2, with networking off, no Ollama process and no API key. Open chat,
 send a question and quit Bozo. Confirm its local model process exits.

@@ -64,7 +64,7 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: 'Bozo ${{ github.ref_name }}'
           releaseBody: |
-            The Windows installer includes local chat, a compact Qwen model and the WebView2 offline installer.
+            The Windows installer includes local chat and a compact Qwen model. On the rare PC without WebView2, setup downloads it.
             Windows may show an unknown publisher warning. Verify the installer checksum before opening it.
           releaseDraft: true
           prerelease: false
