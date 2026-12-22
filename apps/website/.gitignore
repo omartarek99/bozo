@@ -1,0 +1,9 @@
+# written by scripts/sync-sprites.mjs before every dev and build
+public/sprites/
+public/favicon.png
+public/og.png
+public/bozo-wave.png
+
+# local tasteskill check output
+.taste-skill/
+shots/
