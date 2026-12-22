@@ -325,7 +325,7 @@ export default function SettingsApp() {
           <button
             type="button"
             className="btn"
-            onClick={() => voice.speak('Beep! This is how I sound.')}
+            onClick={() => voice.speak('Hi! This is how I sound.')}
             disabled={!voice.supported}
           >
             Preview

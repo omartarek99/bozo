@@ -189,7 +189,7 @@ export function useChat(model: string | null, provider: ProviderSelection): UseC
       void sendMessage(toApiMessages(contextWindow(history)), model, provider, webSearch).catch(() => {
         setError({
           kind: 'api_error',
-          message: "Something went wrong on my end. Beep.",
+          message: "Something went wrong on my end.",
           retryable: true,
         });
         resetStream();

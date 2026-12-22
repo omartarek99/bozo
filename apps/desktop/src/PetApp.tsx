@@ -360,7 +360,7 @@ export default function PetApp() {
           void openSettings().catch(() => {});
           break;
         case 'about':
-          send({ type: 'say', text: 'Bozo, model K-95. Beep!', emotion: 'happy' });
+          send({ type: 'say', text: 'Bozo, model K-95. Nice to meet you!', emotion: 'happy' });
           break;
         default:
           break;

@@ -24,7 +24,7 @@ Bozo ships as a **downloadable Windows installer (.exe)**. A **one-page pixel-ar
 
 **Character:** Bozo is the teal/white robot in `reference/character-sheet.jpg`. It has an antenna with a glowing tip, a dark screen face with yellow pixel eyes, headphone-style ear pieces, a small chest light and tank treads. The product name and on-screen name is **Bozo**. The "K-95" label on the sheet is a model-number easter egg, used on the website and the About screen only.
 
-Personality: cheerful, a little clumsy, curious and helpful. Short, playful replies with light robot flavor ("Beep! Found it."). Never mean, and never overdoes the gimmick.
+Personality: cheerful, a little clumsy, curious and helpful. Short, warm, playful replies in plain words, with no robot sound effects ("beep", "boop", "whirr"). Never mean.
 
 ---
 
@@ -153,7 +153,7 @@ States: `Idle`, `Wandering`, `Sitting`, `Sleeping`, `Greeting`, `Listening` (to 
 ### 5.6 Music reactions
 - A Rust background thread captures **system output audio via WASAPI loopback** (not the microphone). It computes RMS energy and onset/beat detection and estimates BPM, then emits events to the frontend at about 30 Hz at most.
 - When sustained music is detected (energy above a threshold for 3 s or more, or the media session reports `Playing`), Bozo goes to `Dancing`. Frame timing follows the beats, the antenna flashes on beats, and the ear pieces glow with the volume level.
-- When a track starts, read the **now-playing** title and artist from the Windows media session and show a bubble: "♪ Ooh, *{title}*! Beep-boop!" (at most once per track).
+- When a track starts, read the **now-playing** title and artist from the Windows media session and show a bubble: "♪ Ooh, *{title}*!" (at most once per track).
 - Music stops → after 4 s, back to idle with a contented `happy` face.
 - A setting turns music reactions off entirely. When it's off, the audio thread **stops**.
 - **Privacy:** audio is analyzed in memory only. It is never recorded, stored or sent anywhere. Say this in Settings and in `docs/PRIVACY.md`.

@@ -128,8 +128,8 @@ export function useMusic(
         if (!title) return;
         setTrackBubble(
           artist
-            ? `♪ Ooh, ${title} by ${artist}! Beep-boop!`
-            : `♪ Ooh, ${title}! Beep-boop!`,
+            ? `♪ Ooh, ${title} by ${artist}!`
+            : `♪ Ooh, ${title}!`,
         );
         if (bubbleTimer.current) clearTimeout(bubbleTimer.current);
         bubbleTimer.current = setTimeout(() => setTrackBubble(null), TRACK_BUBBLE_MS);

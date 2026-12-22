@@ -41,11 +41,8 @@ const IDLE_GAP: Record<BozoConfig['activity'], [number, number]> = {
 
 /** Short lines for a click (§5.2). */
 export const CLICK_LINES = [
-  'Beep!',
-  'Boop?',
   'Hi!',
   'Oop!',
-  'Whirr…',
   'That tickles!',
   'Ready!',
 ] as const;
