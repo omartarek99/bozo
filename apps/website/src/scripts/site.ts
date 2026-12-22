@@ -222,7 +222,15 @@ function wireSound(managed: Managed[]): void {
     if (button) button.disabled = true;
     return;
   }
-  sample?.addEventListener('click', () => void beep().catch(() => {}));
+  // The app's own voice test: the beep, then a line in the app's default pitch and rate.
+  sample?.addEventListener('click', () => void beep().catch(() => {}).then(() => {
+    if (!window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    const line = new SpeechSynthesisUtterance('Hi! This is how I sound.');
+    line.pitch = 1.4;
+    line.rate = 1.05;
+    speechSynthesis.speak(line);
+  }));
   const dancer = managed.find(item => item.canvas.dataset.animation === 'dance');
   if (!button) return;
   if (!dancer) { button.disabled = true; return; }

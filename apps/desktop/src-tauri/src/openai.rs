@@ -508,20 +508,38 @@ pub fn guess_feeling(user_text: &str) -> Feeling {
         .collect();
     // Short words match whole ("won" is not "won't"); longer ones as stems.
     let any = |stems: &[&str]| {
-        words
-            .iter()
-            .any(|w| stems.iter().any(|s| *w == *s || (s.len() >= 4 && w.starts_with(s))))
+        words.iter().any(|w| {
+            stems
+                .iter()
+                .any(|s| *w == *s || (s.len() >= 4 && w.starts_with(s)))
+        })
     };
     let (emotion, action) = if any(&[
-        "sad", "sadly", "sadness", "cry", "crying", "cried", "lonely", "upset", "depress", "sick",
-        "died", "awful", "terrible", "heartbroken", "miserable", "unhappy",
+        "sad",
+        "sadly",
+        "sadness",
+        "cry",
+        "crying",
+        "cried",
+        "lonely",
+        "upset",
+        "depress",
+        "sick",
+        "died",
+        "awful",
+        "terrible",
+        "heartbroken",
+        "miserable",
+        "unhappy",
     ]) {
         ("sad", "none")
     } else if any(&["tired", "sleepy", "exhausted", "goodnight", "night"]) {
         ("sleepy", "none")
     } else if any(&["hi", "hello", "hey", "howdy", "morning"]) {
         ("happy", "wave")
-    } else if any(&["yay", "awesome", "amazing", "won", "excited", "thanks", "thank", "love"]) {
+    } else if any(&[
+        "yay", "awesome", "amazing", "won", "excited", "thanks", "thank", "love",
+    ]) {
         ("excited", "jump")
     } else if any(&["wow", "whoa", "omg"]) {
         ("surprised", "none")

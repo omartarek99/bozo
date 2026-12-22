@@ -42,7 +42,7 @@ const features = [
 const faqs = [
   {
     q: 'Is Bozo free?',
-    a: 'Yes. Chat works offline with the included Qwen model, and Web search is free. Ollama is optional; Claude runs on your own Anthropic key.',
+    a: 'Yes, on Windows 10 or 11 with a 64-bit Intel or AMD PC. Chat works offline with the included Qwen model and Web search is free. Claude runs on your own Anthropic key.',
   },
   {
     q: 'Is my data private with Bozo?',
@@ -50,11 +50,11 @@ const faqs = [
   },
   {
     q: 'Windows says it protected my PC. Is that bad?',
-    a: 'The installer has no Windows publisher certificate. Download it from the official GitHub release and compare its SHA-256 checksum before installing.',
+    a: 'No. The installer has no Windows publisher certificate yet, so SmartScreen warns about it. Select More info, then Run anyway. To check the file first, compare its SHA-256 checksum with the one on the GitHub release.',
   },
   {
-    q: 'Which versions of Windows?',
-    a: 'Windows 10 or 11 on a 64-bit Intel or AMD PC. The installer includes WebView2 for offline setup.',
+    q: 'Will Bozo get in the way of games or videos?',
+    a: 'No. He hides while a game, video or presentation fills the screen and comes back when it ends.',
   },
   {
     q: 'How do I uninstall Bozo?',
@@ -112,7 +112,8 @@ const arrow = '<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path
           </p>
         </div>
         <div class="hero__window" data-fx="fluted-glass" data-fx-seed="95">
-          <div class="ly-piece desk" data-ui role="img" aria-label="Bozo standing on the Windows taskbar beside his chat panel, saying that chat works offline">
+          <!-- No role="img" here: the kit may put a pause button inside this piece, and an image can't hold a control. -->
+          <div class="ly-piece desk" data-ui>
             <div class="desk__row">
               <div class="bz-panel crt" data-ui>
                 <div class="bz-panel__bar"><b>Bozo</b><span>Built-in · offline</span></div>
@@ -214,7 +215,7 @@ const arrow = '<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path
             <article class="card card--row m-nolift span-6" id={feature.id}>
               <h3>{feature.name}</h3>
               <p>{feature.copy}</p>
-              {'beep' in feature && <button type="button" class="btn btn--secondary card__play" data-beep>Play his beep</button>}
+              {'beep' in feature && <button type="button" class="btn btn--secondary card__play" data-beep>Hear his voice</button>}
               {'chiptune' in feature && <button type="button" class="btn btn--secondary card__play" data-chiptune aria-pressed="false">Play a tune</button>}
               <div class="panel panel--flush sprite-stage">
                 <i class="floor" aria-hidden="true"></i>

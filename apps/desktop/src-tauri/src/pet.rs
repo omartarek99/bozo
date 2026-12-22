@@ -311,9 +311,10 @@ pub fn spawn_fullscreen_watch<R: Runtime>(app: AppHandle<R>) {
         let mut ducked = false;
         loop {
             std::thread::sleep(Duration::from_secs(1));
-            let (Some(state), Some(window)) =
-                (app.try_state::<PetState>(), app.get_webview_window(PET_LABEL))
-            else {
+            let (Some(state), Some(window)) = (
+                app.try_state::<PetState>(),
+                app.get_webview_window(PET_LABEL),
+            ) else {
                 continue;
             };
             let user_hidden = state.hidden.load(Ordering::Relaxed);
